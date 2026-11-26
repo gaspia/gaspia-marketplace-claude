@@ -1,0 +1,39 @@
+{
+  "key": "TEAMY-7",
+  "fields": {
+    "summary": "Legacy import path",
+    "issuetype": {
+      "name": "Epic"
+    },
+    "status": {
+      "name": "Discarded",
+      "statusCategory": {
+        "key": "done",
+        "name": "done"
+      }
+    },
+    "project": {
+      "key": "TEAMY",
+      "name": "R&D - Team Y"
+    },
+    "assignee": {
+      "displayName": "Carla Reis"
+    },
+    "duedate": null,
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": null,
+    "customfield_15370": null,
+    "parent": {
+      "key": "ABC-10",
+      "fields": {
+        "summary": "XY-M1.2.1: Example Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "Solution Design"
+        }
+      }
+    }
+  }
+}

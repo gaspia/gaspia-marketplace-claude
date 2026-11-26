@@ -1,9 +1,12 @@
 import json
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from jirafake import FakeFetcher
+from okfmig import braincli
 from okfmig.braincli import main
 from okfmig.tasks import Task, TaskSource, TaskStore, load_store, save_store
 
@@ -448,3 +451,142 @@ def test_ingest_with_actions_then_corrected(
     assert "Waiting on others (1)" in out
     assert "  -  Ana  Send the deck  (sources/2026-11-17-sync.md)" in out
     assert "Private Gateway" not in out
+
+
+# -- track / track-framed ------------------------------------------------------
+
+FIX = Path(__file__).parent / "fixtures" / "jira"
+TRACK_MS = "milestones/xy-m1-2-1-example-milestone.md"
+TRACK_INI = "initiatives/xy-m1-2-example-initiative.md"
+TRACK_PROJECT = (
+    "---\ntype: project\nsubtype: value-milestone\ntitle: M1.2.1 Example milestone notes\n---\n"
+    "# M1.2.1 Example milestone notes\n"
+)
+
+
+@pytest.fixture
+def tbrain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    brain = tmp_path / "brain"
+    assert main(["init", str(brain)]) == 0
+    settings = brain / ".okf" / "brain.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8").replace("teams: []", "teams: [Team X]"), encoding="utf-8")
+    fix = shutil.copytree(FIX, tmp_path / "fixtures")
+    monkeypatch.setattr(braincli, "FETCHER_FACTORY", lambda: FakeFetcher(fix))
+    return brain
+
+
+def _track(*args: str) -> int:
+    return main(["track", *args, "--today", "2026-11-20"])
+
+
+def test_cli_track_creates(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _track(str(tbrain), "ABC-10") == 0
+    out = capsys.readouterr().out.splitlines()
+    assert f"created {TRACK_INI}" in out
+    assert f"needs framing: {TRACK_INI}" in out
+    assert out[-1].endswith(" failed")
+    assert out[-1] == "2 created, 0 updated, 0 refreshed, 0 adopted, 0 unchanged, 0 failed"
+
+
+def test_cli_track_adopt_prompt_exit_1(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tbrain / "projects").mkdir(exist_ok=True)
+    (tbrain / "projects/m1-2-1-example.md").write_text(TRACK_PROJECT, encoding="utf-8")
+    assert _track(str(tbrain), "ABC-10") == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "adopt? ABC-10 XY-M1.2.1: Example Milestone"
+    assert out[1].startswith("  ") and "projects/m1-2-1-example.md  M1.2.1 Example milestone notes" in out[1]
+    assert len(out) == 2
+    assert not (tbrain / TRACK_MS).exists()
+
+
+def test_cli_track_adopt_flag(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tbrain / "projects").mkdir(exist_ok=True)
+    (tbrain / "projects/m1-2-1-example.md").write_text(TRACK_PROJECT, encoding="utf-8")
+    assert _track(str(tbrain), "ABC-10", "--adopt", "ABC-10=projects/m1-2-1-example.md") == 0
+    out = capsys.readouterr().out
+    assert "adopted projects/m1-2-1-example.md -> milestones/m1-2-1-example.md" in out
+    assert "1 adopted" in out
+
+
+def test_cli_track_no_adopt_flag(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tbrain / "projects").mkdir(exist_ok=True)
+    (tbrain / "projects/m1-2-1-example.md").write_text(TRACK_PROJECT, encoding="utf-8")
+    assert _track(str(tbrain), "ABC-10", "--no-adopt", "ABC-10") == 0
+    assert (tbrain / "projects/m1-2-1-example.md").exists()
+
+
+def test_cli_track_bad_adopt_flag_exit_2(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _track(str(tbrain), "ABC-10", "--adopt", "ABC-10") == 2
+    assert "--adopt" in capsys.readouterr().err
+
+
+def test_cli_track_failed_exit_1(
+    tbrain: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(braincli, "FETCHER_FACTORY", lambda: FakeFetcher(tmp_path / "fixtures", fail={"TEAMX-5"}))
+    assert _track(str(tbrain), "ABC-10") == 1
+    out = capsys.readouterr().out.splitlines()
+    assert "failed: TEAMX-5: boom" in out
+    assert out[-1] == "1 created, 0 updated, 0 refreshed, 0 adopted, 0 unchanged, 1 failed"
+
+
+def test_cli_track_status_change_line(tbrain: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _track(str(tbrain), "ABC-10") == 0
+    for name in ("ABC-10.json",):
+        path = tmp_path / "fixtures" / name
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["fields"]["status"]["name"] = "Done"
+        path.write_text(json.dumps(data), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["track", str(tbrain), "ABC-10", "--today", "2026-11-21"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert any(line.startswith("status: ABC-10 ") and " -> Done" in line for line in out)
+
+
+def test_cli_track_framed(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _track(str(tbrain), "ABC-10") == 0
+    capsys.readouterr()
+    assert main(["track-framed", str(tbrain), "ABC-10"]) == 0
+    assert capsys.readouterr().out.strip() == f"framed {TRACK_MS}"
+    assert "frame_sha256" in (tbrain / TRACK_MS).read_text(encoding="utf-8")
+
+
+def test_cli_track_unknown_ref_exit_1(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _track(str(tbrain), "no such page") == 1
+    assert "no tracked page matches" in capsys.readouterr().err
+    assert main(["track-framed", str(tbrain), "no such page"]) == 1
+
+
+def test_cli_track_prints_warnings_to_stderr(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    settings = tbrain / ".okf" / "brain.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8").replace("teams: [Team X]", "teams: []"), encoding="utf-8")
+    _track(str(tbrain), "ABC-10")
+    assert capsys.readouterr().err.startswith("warning: tracking.teams is empty")
+
+
+def test_cli_track_dates_only_is_refreshed(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _track(str(tbrain), "ABC-10") == 0
+    capsys.readouterr()
+    assert main(["track", str(tbrain), "ABC-10", "--today", "2026-11-21"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert f"refreshed {TRACK_MS}" in out and f"refreshed {TRACK_INI}" in out
+    assert out[-1] == "0 created, 0 updated, 2 refreshed, 0 adopted, 0 unchanged, 0 failed"
+
+
+def test_cli_track_bad_settings_refused_exit_1(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    settings = tbrain / ".okf" / "brain.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8").replace("teams: [Team X]", "teams: 3"), encoding="utf-8")
+    assert _track(str(tbrain), "ABC-10") == 1
+    assert capsys.readouterr().err.startswith("refused: ")
+    assert not (tbrain / TRACK_MS).exists()
+
+
+def test_cli_track_value_error_refused_exit_1(
+    tbrain: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
+        raise ValueError("tasks.json: unreadable")
+
+    monkeypatch.setattr(braincli, "track", broken)
+    assert _track(str(tbrain), "ABC-10") == 1
+    assert capsys.readouterr().err.strip() == "refused: tasks.json: unreadable"

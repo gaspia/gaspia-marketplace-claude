@@ -14,6 +14,8 @@ from okfmig.gitutil import ignored_under
 from okfmig.links import linked_paths
 from okfmig.snapshot import SOURCES, LedgerEntry, load_ledger
 from okfmig.tasks import ACTIVE, Task, collapse_whitespace, load_store
+from okfmig.tracking import TRACKED, tracked_pages
+from okfmig.trackpage import frame_headings_present
 from okfmig.validate import Report, validate
 from okfmig.vault import Note, discover
 
@@ -25,6 +27,8 @@ _PERSON_SECTIONS = {"personal": "Personal", "performance": "Performance"}
 _TASK_ID = re.compile(r"^[0-9a-f]{8}$")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _STATUSES = ("open", "waiting", "done", "dropped")
+_KINDS = {"initiatives": "initiative", "milestones": "milestone"}
+_MARKER = re.compile(r"<!-- (/?)okf-track:([A-Za-z0-9_-]+) -->")
 
 
 def _sha256(path: Path) -> str:
@@ -114,11 +118,55 @@ def _check_page(brain: Path, note: Note, settings: BrainSettings, report: Report
     if folder == SOURCES and not any(_in_raw(brain, p) for p in linked_paths(parsed.body, note.path)):
         report.errors.append(f"{note.path}: source summary page links no raw snapshot")
 
+    if folder in TRACKED and note.path.parent == PurePosixPath(folder) and note.path.name != "index.md":
+        _check_tracked(brain, note, data, parsed.body, report)
+
     if folder == _PEOPLE:
         enabled = {"personal": settings.people_personal, "performance": settings.people_performance}
         for key, title in _PERSON_SECTIONS.items():
             if not enabled[key] and _has_heading(parsed.body, 2, title):
                 report.warnings.append(f"{note.path}: has a ## {title} section while people.{key} is off")
+
+
+def _check_tracked(brain: Path, note: Note, data: dict, body: str, report: Report) -> None:
+    kind = _KINDS[note.path.parts[0]]
+    jira = data.get("jira")
+    if not isinstance(jira, str) or not jira.strip():
+        report.errors.append(f"{note.path}: initiative and milestone pages need a jira key")
+    counts: dict[str, list[int]] = {}
+    for m in _MARKER.finditer(body):
+        counts.setdefault(m.group(2), [0, 0])[1 if m.group(1) else 0] += 1
+    for name, (opened, closed) in sorted(counts.items()):
+        if opened != closed:
+            report.errors.append(f"{note.path}: unpaired okf-track:{name} marker")
+    if "snapshot" in data:
+        snapshot = data["snapshot"]
+        if not isinstance(snapshot, str) or not _resource_ok(brain, note.path, snapshot):
+            report.errors.append(f"{note.path}: snapshot {snapshot} is not an existing file under raw/")
+    for heading in frame_headings_present(body, kind):
+        report.warnings.append(f"{note.path}: frame section ## {heading} is missing")
+
+
+def _check_aliases(brain: Path, report: Report) -> None:
+    users: dict[str, list[str]] = {}
+    spelled: dict[str, str] = {}
+    for page in tracked_pages(brain):
+        for alias in dict.fromkeys(a.strip() for a in page.aliases if a.strip()):
+            key = alias.casefold()
+            spelled.setdefault(key, alias)
+            users.setdefault(key, []).append(page.path)
+    for key, paths in sorted(users.items()):
+        if len(paths) > 1:
+            report.errors.append(f"alias {spelled[key]} is used by {' and '.join(paths)}")
+
+
+def _check_jira_keys(brain: Path, report: Report) -> None:
+    users: dict[str, list[str]] = {}
+    for page in tracked_pages(brain):
+        users.setdefault(page.key.strip(), []).append(page.path)
+    for key, paths in sorted(users.items()):
+        if key and len(paths) > 1:
+            report.errors.append(f"jira {key} is tracked by {' and '.join(paths)}")
 
 
 def _check_ledger(brain: Path, report: Report) -> None:
@@ -208,6 +256,8 @@ def validate_brain(brain: Path) -> Report:
     for note in discover(brain, cfg.exclude, ignored).notes:
         if len(note.path.parts) > 1 and note.path.parts[0] in WIKI_FOLDERS:
             _check_page(brain, note, settings, report)
+    _check_aliases(brain, report)
+    _check_jira_keys(brain, report)
     _check_ledger(brain, report)
     _check_tasks(brain, report)
     return report

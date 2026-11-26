@@ -1,0 +1,37 @@
+{
+  "key": "TEAMX-5",
+  "fields": {
+    "summary": "Expose milestone data",
+    "issuetype": {
+      "name": "Epic"
+    },
+    "status": {
+      "name": "To Do",
+      "statusCategory": {
+        "key": "new",
+        "name": "new"
+      }
+    },
+    "project": {
+      "key": "TEAMX",
+      "name": "R&D - Team X"
+    },
+    "assignee": null,
+    "duedate": null,
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": null,
+    "customfield_15370": null,
+    "parent": {
+      "key": "ABC-10",
+      "fields": {
+        "summary": "XY-M1.2.1: Example Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "Solution Design"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "key": "ABC-1",
+  "fields": {
+    "summary": "XY-M1.2 Example Initiative",
+    "issuetype": {
+      "name": "Initiative"
+    },
+    "status": {
+      "name": "Definition",
+      "statusCategory": {
+        "key": "indeterminate",
+        "name": "indeterminate"
+      }
+    },
+    "project": {
+      "key": "ABC",
+      "name": "Example Program"
+    },
+    "assignee": {
+      "displayName": "Ana Silva"
+    },
+    "duedate": "2026-12-31",
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Problem Statement"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Invented initiative description for fixtures."
+            }
+          ]
+        }
+      ]
+    },
+    "customfield_15370": null
+  }
+}

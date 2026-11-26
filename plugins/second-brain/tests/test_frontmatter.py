@@ -1,5 +1,5 @@
 import pytest
-from okfmig.frontmatter import ensure_fields, first_h1, is_empty_value, parse, strip
+from okfmig.frontmatter import ensure_fields, first_h1, is_empty_value, parse, set_fields, strip
 
 BOM = "﻿"
 
@@ -175,3 +175,29 @@ def test_unmatched_empty_raises() -> None:
 def test_no_block_crlf_and_bom() -> None:
     assert ensure_fields("# Hi\r\nbody\r\n", {"type": "note"}) == "---\r\ntype: note\r\n---\r\n# Hi\r\nbody\r\n"
     assert ensure_fields(f"{BOM}# Hi\n", {"type": "note"}) == f"{BOM}---\ntype: note\n---\n# Hi\n"
+
+
+def test_set_fields_replaces_and_keeps_order() -> None:
+    text = "---\ntype: initiative\n# keep me\naliases:\n- Old\ntitle: T\n---\nbody\n"
+    out = set_fields(text, {"jira_status": "In Progress", "aliases": ["New", "Other"]})
+    assert (
+        out
+        == "---\ntype: initiative\n# keep me\naliases:\n- New\n- Other\ntitle: T\njira_status: In Progress\n---\nbody\n"
+    )
+
+
+def test_set_fields_none_removes() -> None:
+    out = set_fields("---\ntype: milestone\nsubtype: x\ntitle: T\n---\nb\n", {"subtype": None})
+    assert out == "---\ntype: milestone\ntitle: T\n---\nb\n"
+
+
+def test_set_fields_new_block_and_dict_lists() -> None:
+    out = set_fields("body\n", {"links": [{"resource": "r", "title": "t"}]})
+    assert out == "---\nlinks:\n- resource: r\n  title: t\n---\nbody\n"
+    assert parse(out).data == {"links": [{"resource": "r", "title": "t"}]}
+
+
+@pytest.mark.parametrize("inner", ["- a\n- b\n", "{\n", "key: [unclosed\n"])
+def test_set_fields_raises_on_unreadable_frontmatter(inner: str) -> None:
+    with pytest.raises(ValueError, match="cannot set frontmatter fields"):
+        set_fields(f"---\n{inner}---\nbody\n", {"jira_status": "Done"})

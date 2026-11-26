@@ -1,13 +1,19 @@
 import json
+import shutil
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 import pytest
+from jirafake import FakeFetcher
 from okfmig.brain import BrainSettings, init_brain
 from okfmig.brainvalidate import validate_brain
+from okfmig.frontmatter import parse
 from okfmig.ingest import complete_batch
+from okfmig.reserved import OKF_VERSION
 from okfmig.snapshot import take_snapshot
+from okfmig.tracking import TrackOptions, track
+from okfmig.trackpage import INITIATIVE_FRAME, MILESTONE_FRAME
 
 Files = dict[str, str | bytes]
 TODAY = date(2026, 11, 17)
@@ -321,3 +327,167 @@ def test_unreadable_task_store_raises(tmp_path: Path, make_vault: Callable[[File
     _write(brain, {".okf/tasks.json": "[1]"})
     with pytest.raises(ValueError, match=r"tasks\.json"):
         validate_brain(brain)
+
+
+# --- tracked pages ---------------------------------------------------------
+
+_FIX = Path(__file__).parent / "fixtures" / "jira"
+_TRACK_TODAY = date(2026, 11, 20)
+_MS = "milestones/xy-m1-2-1-example-milestone.md"
+_INI = "initiatives/xy-m1-2-example-initiative.md"
+
+
+def _tracked_brain(tmp_path: Path, key: str = "ABC-10") -> Path:
+    fix = Path(shutil.copytree(_FIX, tmp_path / "fixtures"))
+    brain = tmp_path / "brain"
+    init_brain(brain)
+    result = track(
+        brain, key, FakeFetcher(fix), BrainSettings(tracking_teams=("Team X",)), _TRACK_TODAY, TrackOptions()
+    )
+    assert not result.failed
+    return brain
+
+
+def _write_root_index(brain: Path) -> None:
+    """A root index as the ingest flow leaves it."""
+    (brain / "index.md").write_text(f'---\nokf_version: "{OKF_VERSION}"\n---\n\n# Brain\n', encoding="utf-8")
+
+
+def _fill(brain: Path, rel: str) -> None:
+    """Fill every empty frame section with one cited sentence and add a Citations list, as Claude would."""
+    path = brain / rel
+    text = path.read_text(encoding="utf-8")
+    snapshot = parse(text).data["snapshot"]
+    out = []
+    for line in text.splitlines(keepends=True):
+        out.append(line)
+        if line.startswith("## ") and line.strip()[3:] in (*INITIATIVE_FRAME, *MILESTONE_FRAME):
+            out.append("\nStated in the source [1].\n")
+    path.write_text("".join(out) + f"\n# Citations\n\n1. [Jira]({snapshot})\n", encoding="utf-8")
+
+
+def _edit(brain: Path, rel: str, old: str, new: str) -> None:
+    path = brain / rel
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+BASELINE = ["outside bundle: CLAUDE.md"]  # pre-existing: validate emits it for every init_brain brain
+
+
+def test_fresh_brain_emits_only_the_baseline_warning(tmp_path: Path) -> None:
+    brain = tmp_path / "brain"
+    init_brain(brain)
+    _write_root_index(brain)
+    report = validate_brain(brain)
+    assert report.errors == []
+    assert report.warnings == BASELINE
+
+
+def test_tracked_brain_validates_clean(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    for rel in (_MS, _INI):
+        _fill(brain, rel)
+    report = validate_brain(brain)
+    assert report.errors == []
+    assert report.warnings == BASELINE  # tracking adds no warnings to the baseline
+
+
+def test_unfilled_frame_sections_are_not_flagged(tmp_path: Path) -> None:
+    report = validate_brain(_tracked_brain(tmp_path))
+    assert report.errors == []
+    assert report.warnings == BASELINE
+
+
+def test_tracked_page_needs_a_jira_key(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    _edit(brain, _MS, "jira: ABC-10\n", "")
+    assert f"{_MS}: initiative and milestone pages need a jira key" in validate_brain(brain).errors
+
+
+def test_unpaired_marker(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    _edit(brain, _MS, "<!-- /okf-track:status -->\n", "")
+    assert f"{_MS}: unpaired okf-track:status marker" in validate_brain(brain).errors
+
+
+def test_snapshot_must_exist_under_raw(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    _edit(brain, _MS, "snapshot: ../raw/jira/ABC-10/2026-11-20.md", "snapshot: ../raw/jira/ABC-10/2026-01-01.md")
+    errors = validate_brain(brain).errors
+    assert f"{_MS}: snapshot ../raw/jira/ABC-10/2026-01-01.md is not an existing file under raw/" in errors
+
+
+def test_alias_used_by_two_pages(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    alias = parse((brain / _MS).read_text(encoding="utf-8")).data["aliases"][0]
+    _edit(brain, _INI, "aliases:\n", f"aliases:\n- {alias.lower()}\n")
+    assert f"alias {alias.lower()} is used by {_INI} and {_MS}" in validate_brain(brain).errors
+
+
+def test_jira_key_used_by_two_pages(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    copy = "milestones/copy.md"
+    (brain / copy).write_bytes((brain / _MS).read_bytes().replace(b"- XY-M1.2.1\n", b"- Copy\n"))
+    assert validate_brain(brain).errors == [f"jira ABC-10 is tracked by {copy} and {_MS}"]
+
+
+def test_missing_frame_section_warns(tmp_path: Path) -> None:
+    brain = _tracked_brain(tmp_path)
+    _edit(brain, _MS, "## Outcomes\n", "## Results\n")
+    assert f"{_MS}: frame section ## Outcomes is missing" in validate_brain(brain).warnings
+
+
+def test_adopted_page_validates(tmp_path: Path) -> None:
+    fix = Path(shutil.copytree(_FIX, tmp_path / "fixtures"))
+    brain = tmp_path / "brain"
+    init_brain(brain)
+    (brain / "projects").mkdir(exist_ok=True)
+    (brain / "raw" / "notes").mkdir(parents=True, exist_ok=True)
+    (brain / "raw" / "notes" / "example.md").write_text("Example notes.\n", encoding="utf-8")
+    (brain / "projects" / "m1-2-1-example.md").write_text(_PROJECT, encoding="utf-8")
+    settings = BrainSettings(tracking_teams=("Team X",))
+    options = TrackOptions(adopt={"ABC-10": "projects/m1-2-1-example.md"})
+    track(brain, "ABC-10", FakeFetcher(fix), settings, _TRACK_TODAY, options)
+    _write_root_index(brain)
+    adopted = "milestones/m1-2-1-example.md"
+    assert (brain / adopted).is_file()
+    report = validate_brain(brain)
+    assert report.errors == []
+    assert not [w for w in report.warnings if "Status notes" in w or "Goal" in w]
+    assert f"{adopted}: frame section ## Problem is missing" in report.warnings
+    _edit(
+        brain,
+        adopted,
+        "# Citations\n",
+        "".join(f"## {h}\n\nStated in the source.\n\n" for h in MILESTONE_FRAME) + "# Citations\n",
+    )
+    assert not [w for w in validate_brain(brain).warnings if "frame section" in w]
+
+
+_PROJECT = """\
+---
+type: project
+subtype: value-milestone
+title: M1.2.1 Example milestone notes
+status: inferred
+sources:
+  - resource: ../raw/notes/example.md
+    title: Example notes
+---
+
+# M1.2.1 Example milestone notes
+
+## Goal
+
+Ship the example roll-up [1].
+
+## Status
+
+Testing in progress.
+
+# Citations
+
+1. [Example notes](../raw/notes/example.md)
+"""

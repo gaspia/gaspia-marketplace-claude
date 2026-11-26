@@ -1,0 +1,33 @@
+{
+  "Issues": [
+    {
+      "Key": "ABC-20",
+      "Summary": "Build the status roll-up",
+      "Status": "In Progress",
+      "Assignee": "Bruno Costa",
+      "Type": "Epic"
+    },
+    {
+      "Key": "TEAMX-5",
+      "Summary": "Expose milestone data",
+      "Status": "To Do",
+      "Assignee": "",
+      "Type": "Epic"
+    },
+    {
+      "Key": "TEAMY-7",
+      "Summary": "Legacy import path",
+      "Status": "Discarded",
+      "Assignee": "Carla Reis",
+      "Type": "Epic"
+    },
+    {
+      "Key": "DES-3",
+      "Summary": "HLD: status roll-up design",
+      "Status": "Done",
+      "Assignee": "Ana Silva",
+      "Type": "HLD"
+    }
+  ],
+  "IsLast": true
+}

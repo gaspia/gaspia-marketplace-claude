@@ -1,0 +1,19 @@
+{
+  "Issues": [
+    {
+      "Key": "ABC-10",
+      "Summary": "XY-M1.2.1: Example Milestone",
+      "Status": "Solution Design",
+      "Assignee": "Ana Silva",
+      "Type": "Value Milestone"
+    },
+    {
+      "Key": "ABC-11",
+      "Summary": "XY-M1.2.2: Other Milestone",
+      "Status": "To Do",
+      "Assignee": "",
+      "Type": "Value Milestone"
+    }
+  ],
+  "IsLast": true
+}

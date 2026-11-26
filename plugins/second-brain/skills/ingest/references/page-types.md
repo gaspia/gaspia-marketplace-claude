@@ -26,6 +26,8 @@ Read this before writing any page. The brain's `CLAUDE.md` schema section states
 | --- | --- | --- |
 | `concept` | `concepts/` | One idea, technique, model or term. |
 | `project` | `projects/` | Work with a goal and an end. |
+| `initiative` | `initiatives/` | A Jira initiative the team contributes to. Created only by `track`. |
+| `milestone` | `milestones/` | A Jira value milestone. Created only by `track`. |
 | `area` | `areas/` | An ongoing responsibility with no end (a team, a domain, a practice). |
 | `person` | `people/` | One person. Filename is their name (`david-santos.md`). |
 | `decision` | `decisions/` | One decision, ADR style. |
@@ -81,6 +83,14 @@ MVP almost production ready, deployed but not live (as of 2026-10-26) [1].
 
 - [David Santos](../people/david-santos.md) [1]
 ```
+
+### initiative
+
+Created only by `track`, never by ingest: a page without a `jira` key cannot be refreshed. Ingest may add cited content to `## Timeline`, `## People`, `## Decisions` and `## Open questions` (a 1:1 that mentions it). Frame sections (`## North Star`, `## Problem`, `## Outcomes`, `## Success Metrics`, `## Context`, `## Use Cases`) and the managed blocks between `<!-- okf-track:... -->` markers are not edited by ingest. An empty frame section reads `Not defined in the source (as of <YYYY-MM-DD>).`, the only placeholder text allowed.
+
+### milestone
+
+Created only by `track`, never by ingest. Same rules as initiative. Frame sections: `## Problem`, `## Outcomes`, `## Use Cases`, `## Success Metrics`.
 
 ### area
 

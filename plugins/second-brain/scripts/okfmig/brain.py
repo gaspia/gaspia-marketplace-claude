@@ -13,6 +13,8 @@ from okfmig.gitutil import ensure_info_exclude, repo_location
 WIKI_FOLDERS: dict[str, str] = {
     "concepts": "concept",
     "projects": "project",
+    "initiatives": "initiative",
+    "milestones": "milestone",
     "areas": "area",
     "people": "person",
     "decisions": "decision",
@@ -39,6 +41,15 @@ tasks:
   max_age_days: 30   # sources older than this at ingest yield no tasks
 """
 
+TRACKING_YAML = """\
+tracking:
+  teams: []          # your team names as they appear in Jira's Teams field
+  project_teams: {}  # PROJECT_KEY: Team name, when a project's name is not the team
+  closed_statuses: [Discarded, Cancelled, "Won't Do"]
+  jira_base_url: ""  # e.g. https://your-site.atlassian.net
+"""
+DEFAULT_BRAIN_YAML += TRACKING_YAML
+
 _MODES = ("source", "batch", "autonomous")
 
 
@@ -51,6 +62,10 @@ class BrainSettings:
     tasks_stale_days: int = 14
     tasks_default_owner: str = "me"
     tasks_max_age_days: int = 30
+    tracking_teams: tuple[str, ...] = ()
+    tracking_project_teams: tuple[tuple[str, str], ...] = ()
+    tracking_closed_statuses: tuple[str, ...] = ("Discarded", "Cancelled", "Won't Do")
+    tracking_jira_base_url: str = ""
 
     def effective_batch_size(self, single_note: bool) -> int:
         if single_note or self.review_mode == "source":
@@ -65,6 +80,37 @@ def _section(raw: dict[str, Any], key: str, path: Path) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{path}: {key}: expected a mapping")
     return value
+
+
+def _str_list(section: dict[str, Any], key: str, default: tuple[str, ...], path: Path) -> tuple[str, ...]:
+    value = section.get(key)
+    if value is None:
+        return default
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+        raise ValueError(f"{path}: tracking.{key} {value!r} must be a list of non-empty strings")
+    return tuple(value)
+
+
+def _base_url(tracking: dict[str, Any], path: Path) -> str:
+    value = tracking.get("jira_base_url")
+    if value is None:
+        return ""
+    if not isinstance(value, str) or (value.strip() and not re.match(r"^https?://[^/\s]+", value.strip())):
+        raise ValueError(f"{path}: tracking.jira_base_url {value!r} must be empty or an http(s) URL")
+    return value.strip()
+
+
+def _tracking(
+    tracking: dict[str, Any], defaults: BrainSettings, path: Path
+) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[str, ...]]:
+    teams = _str_list(tracking, "teams", defaults.tracking_teams, path)
+    closed = _str_list(tracking, "closed_statuses", defaults.tracking_closed_statuses, path)
+    mapping = tracking.get("project_teams")
+    if mapping is None:
+        mapping = {}
+    if not isinstance(mapping, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mapping.items()):
+        raise ValueError(f"{path}: tracking.project_teams {mapping!r} must map project keys to team names")
+    return teams, tuple(mapping.items()), closed
 
 
 def load_settings(brain: Path) -> BrainSettings:
@@ -104,8 +150,20 @@ def load_settings(brain: Path) -> BrainSettings:
     owner = tasks.get("default_owner", defaults.tasks_default_owner)
     if not isinstance(owner, str) or not owner.strip():
         raise ValueError(f"{path}: tasks.default_owner {owner!r} must be a non-empty string")
+    tracking = _section(raw, "tracking", path)
+    teams, project_teams, closed = _tracking(tracking, defaults, path)
     return BrainSettings(
-        mode, size, flags["personal"], flags["performance"], days["stale_days"], owner, days["max_age_days"]
+        mode,
+        size,
+        flags["personal"],
+        flags["performance"],
+        days["stale_days"],
+        owner,
+        days["max_age_days"],
+        teams,
+        project_teams,
+        closed,
+        _base_url(tracking, path),
     )
 
 
@@ -178,6 +236,24 @@ def _write_schema(path: Path) -> bool:
     return True
 
 
+def _append_tracking(path: Path) -> bool:
+    """Append the default `tracking:` block to a settings file that lacks it; True when the file changed."""
+    old = path.read_bytes().decode("utf-8")
+    try:
+        raw = YAML(typ="safe").load(old) or {}
+    except YAMLError as exc:
+        raise ValueError(f"{path}: invalid YAML: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: expected a mapping at top level")
+    if "tracking" in raw:
+        return False
+    eol = "\r\n" if "\r\n" in old else "\n"
+    sep = "" if not old or old.endswith("\n") else eol
+    block = TRACKING_YAML.replace("\n", eol)
+    path.write_bytes(f"{old}{sep}{eol}{block}".encode())
+    return True
+
+
 def init_brain(brain: Path) -> list[str]:
     """Create or update the brain layout; return the created or changed paths (relative to the brain)."""
     changed: list[str] = []
@@ -191,6 +267,8 @@ def init_brain(brain: Path) -> list[str]:
     if not settings.exists():
         settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text(DEFAULT_BRAIN_YAML, encoding="utf-8")
+        changed.append(".okf/brain.yaml")
+    elif _append_tracking(settings):
         changed.append(".okf/brain.yaml")
     if _write_types(brain / ".okf" / "types.yaml"):
         changed.append(".okf/types.yaml")

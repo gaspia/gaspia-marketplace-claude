@@ -138,6 +138,54 @@ def ensure_fields(text: str, fields: dict[str, str]) -> str:
     return f"{block.bom}{block.opener}{inner}{block.closer}{block.body}"
 
 
+def _plain(value: object) -> object:
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return value
+
+
+def _dump(data: object, nl: str) -> str:
+    yaml = YAML(typ="rt")
+    yaml.width = 1_000_000
+    yaml.preserve_quotes = True
+    buf = io.StringIO()
+    yaml.dump(data, buf)
+    out = buf.getvalue()
+    return out.replace("\n", nl) if nl != "\n" else out
+
+
+def set_fields(text: str, fields: dict[str, object]) -> str:
+    """Set or replace top-level keys (None removes); other keys, their order and comments are kept."""
+    block = _split(text)
+    if block is None:
+        live = {k: _plain(v) for k, v in fields.items() if v is not None}
+        if not live:
+            return text
+        bom = BOM if text.startswith(BOM) else ""
+        nl = "\r\n" if "\r\n" in text else "\n"
+        return f"{bom}---{nl}{_dump(live, nl)}---{nl}{text[len(bom) :]}"
+
+    data, error = _load(block.inner)
+    if data is None or error:
+        raise ValueError(f"cannot set frontmatter fields: {error or 'unreadable frontmatter'}")
+    nl = block.newline
+    rt = YAML(typ="rt")
+    loaded = rt.load(block.inner)
+    if loaded is None:
+        loaded = rt.map()
+    for key, value in fields.items():
+        if value is None:
+            loaded.pop(key, None)
+        else:
+            loaded[key] = _plain(value)
+    inner = _dump(loaded, nl) if len(loaded) else ""
+    if inner == block.inner:
+        return text
+    return f"{block.bom}{block.opener}{inner}{block.closer}{block.body}"
+
+
 def strip(text: str) -> str:
     block = _split(text)
     if block is None:

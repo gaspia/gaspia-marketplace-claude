@@ -1,0 +1,128 @@
+{
+  "key": "ABC-10",
+  "fields": {
+    "summary": "XY-M1.2.1: Example Milestone",
+    "issuetype": {
+      "name": "Value Milestone"
+    },
+    "status": {
+      "name": "Solution Design",
+      "statusCategory": {
+        "key": "indeterminate",
+        "name": "indeterminate"
+      }
+    },
+    "project": {
+      "key": "ABC",
+      "name": "Example Program"
+    },
+    "assignee": {
+      "displayName": "Ana Silva"
+    },
+    "duedate": "2026-09-30",
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Problem Statement"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Teams cannot see the state of shared work in one place."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Outcomes"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "A single page summarises progress for every milestone."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Main Use Cases"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "A lead reviews the milestone before the weekly sync."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 2
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Success Metrics"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Ninety percent of milestones carry an up to date status."
+            }
+          ]
+        }
+      ]
+    },
+    "customfield_15370": null,
+    "parent": {
+      "key": "ABC-1",
+      "fields": {
+        "summary": "XY-M1.2 Example Initiative",
+        "issuetype": {
+          "name": "Initiative"
+        },
+        "status": {
+          "name": "Definition"
+        }
+      }
+    }
+  }
+}

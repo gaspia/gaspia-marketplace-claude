@@ -1,0 +1,44 @@
+{
+  "key": "ABC-20",
+  "fields": {
+    "summary": "Build the status roll-up",
+    "issuetype": {
+      "name": "Epic"
+    },
+    "status": {
+      "name": "In Progress",
+      "statusCategory": {
+        "key": "indeterminate",
+        "name": "indeterminate"
+      }
+    },
+    "project": {
+      "key": "ABC",
+      "name": "Example Program"
+    },
+    "assignee": {
+      "displayName": "Bruno Costa"
+    },
+    "duedate": "2026-08-15",
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": null,
+    "customfield_15370": [
+      {
+        "value": "Team Alpha",
+        "id": "10001"
+      }
+    ],
+    "parent": {
+      "key": "ABC-10",
+      "fields": {
+        "summary": "XY-M1.2.1: Example Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "Solution Design"
+        }
+      }
+    }
+  }
+}

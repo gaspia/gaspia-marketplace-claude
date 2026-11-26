@@ -7,7 +7,7 @@ relative links, git. Claude owns the wiki and edits it; the user reads, reviews 
 
 1. **Raw sources** (`raw/`): immutable snapshots of ingested notes, with their attachments. Read-only: never edit,
    rename or delete anything under `raw/`. It is outside the OKF bundle, so it has no indexes or frontmatter.
-2. **Wiki** (`concepts/`, `projects/`, `areas/`, `people/`, `decisions/`, `sources/`): the pages Claude writes and
+2. **Wiki** (`concepts/`, `projects/`, `initiatives/`, `milestones/`, `areas/`, `people/`, `decisions/`, `sources/`): the pages Claude writes and
    maintains.
 3. **Schema** (this section of `CLAUDE.md`): the rules below. Settings live in `.okf/brain.yaml`, type rules in
    `.okf/types.yaml`, the source ledger in `.okf/sources.json`.
@@ -18,10 +18,14 @@ relative links, git. Claude owns the wiki and edits it; the user reads, reviews 
 | --- | --- | --- |
 | `concept` | `concepts/` | One idea per file. Definition first, then detail, examples, related concepts. |
 | `project` | `projects/` | Has a goal and an end. Goal, Status (with date), Timeline, People, Decisions, Open questions. |
+| `initiative` | `initiatives/` | A Jira initiative the team contributes to. Frame (North Star, Problem, Outcomes, Success Metrics, Context, Use Cases), managed Status and Value milestones, then Timeline, People, Decisions, Open questions. |
+| `milestone` | `milestones/` | A Jira value milestone. Frame (Problem, Outcomes, Use Cases, Success Metrics), managed Status, Contributions and Design work, then Timeline, People, Decisions, Open questions. |
 | `area` | `areas/` | Ongoing responsibility, no end. Scope, Projects, People. |
 | `person` | `people/` | Role, Team, Works on, Decisions. Optional `## Personal` and `## Performance` sections. |
 | `decision` | `decisions/` | ADR style. Decision, Date, Context, Alternatives considered, Consequences, linked project or area. |
 | `source` | `sources/` | One summary per ingested source, at `sources/<YYYY-MM-DD>-<slug>.md` (path assigned by `snapshot`, printed by `next`): Origin, Summary, Key takeaways, Pages updated, Citations. |
+
+Only `track` creates initiative and milestone pages (they need a `jira` key to refresh); ingest may add to their Timeline, People, Decisions and Open questions.
 
 Meetings, 1:1s and training notes are sources, not wiki pages. Their content flows into the pages above.
 
@@ -40,6 +44,8 @@ Meetings, 1:1s and training notes are sources, not wiki pages. Their content flo
 - Never invent facts. If a fact is in no source, leave it out or mark it inferred.
 - Prefer editing an existing page to creating a duplicate. Keep content the user wrote by hand; edit, never regenerate.
 - Ask when unsure whether two notes describe the same idea, person, project, area or decision.
+- Frame exception: initiative and milestone frame sections are always present. When the source does not cover one, it reads exactly `Not defined in the source (as of <YYYY-MM-DD>).` This is the only placeholder text allowed.
+- Managed blocks: text between `<!-- okf-track:NAME -->` and `<!-- /okf-track:NAME -->` is written by the script. Never edit it by hand.
 - Use plain punctuation: no em dashes.
 
 ## Settings (`.okf/brain.yaml`)
@@ -54,6 +60,10 @@ Meetings, 1:1s and training notes are sources, not wiki pages. Their content flo
 - `tasks.stale_days`: an open task with no state change for this many days shows in today's stale bucket (default 14).
 - `tasks.default_owner`: owner when a source states a commitment with no actor (default `me`).
 - `tasks.max_age_days`: sources older than this at ingest yield no tasks (default 30).
+- `tracking.teams`: team names as they appear in Jira's Teams field; contributions from them are marked.
+- `tracking.project_teams`: `PROJECT_KEY: Team name`, when a Jira project's name is not the team.
+- `tracking.closed_statuses`: Jira statuses treated as closed (default Discarded, Cancelled, Won't Do).
+- `tracking.jira_base_url`: your Jira site, for example `https://your-site.atlassian.net`; keys link to `<url>/browse/<KEY>` and pages get `jira_url`. Empty (the default): keys are plain text.
 
 ## Tasks
 

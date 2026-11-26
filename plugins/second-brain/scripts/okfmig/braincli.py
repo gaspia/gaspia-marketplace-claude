@@ -2,13 +2,15 @@
 
 import argparse
 import sys
-from datetime import date
+from collections.abc import Callable
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from okfmig import gitutil
 from okfmig.brain import init_brain, load_settings, outer_vault
 from okfmig.brainvalidate import validate_brain
 from okfmig.ingest import BatchError, complete_batch, similar_pages
+from okfmig.jira import Fetcher, KodaFetcher
 from okfmig.snapshot import load_batches, load_ledger, take_snapshot
 from okfmig.tasks import (
     BUCKETS,
@@ -21,6 +23,9 @@ from okfmig.tasks import (
     today_buckets,
     transition,
 )
+from okfmig.tracking import TrackError, TrackOptions, mark_framed, track
+
+FETCHER_FACTORY: Callable[[], Fetcher] = KodaFetcher
 
 COMMANDS = {
     "init": "Create or update the brain layout, settings, type rules and schema",
@@ -32,6 +37,8 @@ COMMANDS = {
     "today": "Show tasks that are overdue, due today, waiting, stale or new",
     "task": "Mark a task done, defer, delegate or drop it",
     "task-similar": "List active tasks close to a text",
+    "track": "Create or refresh Jira-tracked initiative and milestone pages",
+    "track-framed": "Mark a tracked page's frame as written for its current Jira description",
 }
 
 
@@ -60,7 +67,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "--until", type=date.fromisoformat, default=None, help="new due date, YYYY-MM-DD (defer only)"
     )
     parsers["task-similar"].add_argument("text", help="text of the task you are about to add")
-    for name in ("snapshot", "done", "today", "task"):
+    parsers["track"].add_argument("ref", nargs="?", help="Jira key, URL, or tracked page title or alias")
+    parsers["track"].add_argument("--alias", help="alias to record on the tracked page (needs a ref)")
+    parsers["track"].add_argument("--all-milestones", action="store_true", help="include milestones of other teams")
+    parsers["track"].add_argument(
+        "--adopt", action="append", default=[], metavar="KEY=PAGE", help="adopt an existing project page for KEY"
+    )
+    parsers["track"].add_argument(
+        "--no-adopt", action="append", default=[], metavar="KEY", help="create a new page for KEY, adopting nothing"
+    )
+    parsers["track-framed"].add_argument("ref", help="Jira key, URL, or tracked page title or alias")
+    for name in ("snapshot", "done", "today", "task", "track"):
         parsers[name].add_argument(
             "--today", type=date.fromisoformat, default=None, help="as-of date, YYYY-MM-DD (default: today)"
         )
@@ -215,6 +232,56 @@ def _task_similar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _track(args: argparse.Namespace) -> int:
+    adopt: dict[str, str] = {}
+    for item in args.adopt:
+        key, sep, page = item.partition("=")
+        if not sep or not key or not page:
+            raise _Exit(2, f"error: --adopt needs KEY=PAGE, got {item!r}")
+        adopt[key] = page
+    options = TrackOptions(args.alias, args.all_milestones, adopt, frozenset(args.no_adopt))
+    now = None if args.today else datetime.now(UTC)
+    try:  # unreadable settings, page or task store: a refusal (exit 1), not a usage error
+        settings = load_settings(args.brain)
+        result = track(args.brain, args.ref, FETCHER_FACTORY(), settings, _today(args), options, now=now)
+    except (TrackError, ValueError) as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if result.adopt_needed:
+        for candidate in result.adopt_needed:
+            print(f"adopt? {candidate.key} {candidate.summary}")
+            for path, title, score in candidate.hits:
+                print(f"  {score:.2f}  {path}  {title}")
+        return 1
+    for line in result.lines:
+        print(line)
+    for change in result.status_changes:
+        print("status: " + change.replace(": ", " ", 1))
+    for key in result.truncated:
+        print(f"truncated: {key} has more than 200 children; showing the first 200")
+    for path in result.needs_framing:
+        print(f"needs framing: {path}")
+    for entry in result.failed:
+        print(f"failed: {entry}")
+    counts = {word: sum(line.startswith(f"{word} ") for line in result.lines) for word in _COUNTED}
+    counts["failed"] = len(result.failed)
+    print(", ".join(f"{n} {word}" for word, n in counts.items()))
+    return 1 if result.failed else 0
+
+
+_COUNTED = ("created", "updated", "refreshed", "adopted", "unchanged")
+
+
+def _track_framed(args: argparse.Namespace) -> int:
+    try:
+        path = mark_framed(args.brain, args.ref)
+    except TrackError as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    print(f"framed {path}")
+    return 0
+
+
 HANDLERS = {
     "init": _init,
     "snapshot": _snapshot,
@@ -225,6 +292,8 @@ HANDLERS = {
     "today": _today_cmd,
     "task": _task,
     "task-similar": _task_similar,
+    "track": _track,
+    "track-framed": _track_framed,
 }
 
 

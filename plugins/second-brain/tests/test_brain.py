@@ -92,7 +92,7 @@ def test_init_merges_existing(tmp_path: Path) -> None:
     assert claude.startswith(f"# Mine\nkeep me\n\n{brain.MARKER_START}\n")
     cfg = load(root / ".okf" / "types.yaml")
     assert [r.pattern for r in cfg.rules][:2] == ["notes/**", "concepts/**"]
-    assert len(cfg.rules) == 7 and cfg.exclude == ["raw/**"]
+    assert len(cfg.rules) == 9 and cfg.exclude == ["raw/**"]
     snapshot = {p: p.read_bytes() for p in (root / "CLAUDE.md", root / ".okf" / "types.yaml")}
     assert init_brain(root) == []
     assert all(p.read_bytes() == data for p, data in snapshot.items())
@@ -158,3 +158,59 @@ def test_schema_template_mirrors_page_types() -> None:
     ):
         assert rule in text, rule
     assert "—" not in text
+
+
+def test_tracking_settings_defaults(tmp_path: Path) -> None:
+    s = load_settings(_settings(tmp_path / "a", "review:\n  mode: batch\n"))
+    assert s.tracking_teams == ()
+    assert s.tracking_project_teams == ()
+    assert s.tracking_closed_statuses == ("Discarded", "Cancelled", "Won't Do")
+    assert s.tracking_jira_base_url == ""
+
+
+def test_tracking_jira_base_url_read(tmp_path: Path) -> None:
+    text = "tracking:\n  jira_base_url: https://example.atlassian.net/\n"
+    assert load_settings(_settings(tmp_path / "a", text)).tracking_jira_base_url == "https://example.atlassian.net/"
+
+
+def test_tracking_settings_read(tmp_path: Path) -> None:
+    text = "tracking:\n  teams: [Team Alpha]\n  project_teams: {TEAMX: Team X}\n  closed_statuses: [Gone]\n"
+    s = load_settings(_settings(tmp_path / "a", text))
+    assert s.tracking_teams == ("Team Alpha",)
+    assert s.tracking_project_teams == (("TEAMX", "Team X"),)
+    assert s.tracking_closed_statuses == ("Gone",)
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["teams: Team Alpha", "project_teams: [a]", "closed_statuses: [1]", "jira_base_url: [a]", "jira_base_url: example"],
+)
+def test_tracking_settings_invalid(tmp_path: Path, line: str) -> None:
+    with pytest.raises(ValueError, match=r"tracking\."):
+        load_settings(_settings(tmp_path / "a", f"tracking:\n  {line}\n"))
+
+
+def test_init_creates_tracking_folders(tmp_path: Path) -> None:
+    root = tmp_path / "brain"
+    root.mkdir()
+    init_brain(root)
+    assert (root / "initiatives").is_dir() and (root / "milestones").is_dir()
+    rules = {(r.pattern, r.type) for r in load(root / ".okf" / "types.yaml").rules}
+    assert {("initiatives/**", "initiative"), ("milestones/**", "milestone")} <= rules
+    assert list(brain.WIKI_FOLDERS)[:4] == ["concepts", "projects", "initiatives", "milestones"]
+
+
+def test_init_appends_tracking_section(tmp_path: Path) -> None:
+    root = tmp_path / "brain"
+    old = "review:\n  mode: source\n"
+    _settings(root, old)
+    changed = init_brain(root)
+    path = root / ".okf" / "brain.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert ".okf/brain.yaml" in changed
+    assert text.startswith(old + "\ntracking:\n") and text.count("tracking:") == 1
+    assert load_settings(root).tracking_closed_statuses == ("Discarded", "Cancelled", "Won't Do")
+    assert '  jira_base_url: ""' in text and "# e.g. https://your-site.atlassian.net" in text
+    assert load_settings(root).tracking_jira_base_url == ""
+    init_brain(root)
+    assert path.read_text(encoding="utf-8") == text

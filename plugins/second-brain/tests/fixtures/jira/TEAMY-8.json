@@ -1,0 +1,39 @@
+{
+  "key": "TEAMY-8",
+  "fields": {
+    "summary": "Pilot rollout",
+    "issuetype": {
+      "name": "Epic"
+    },
+    "status": {
+      "name": "To Do",
+      "statusCategory": {
+        "key": "new",
+        "name": "new"
+      }
+    },
+    "project": {
+      "key": "TEAMY",
+      "name": "R&D - Team Y"
+    },
+    "assignee": {
+      "displayName": "Carla Reis"
+    },
+    "duedate": null,
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": null,
+    "customfield_15370": null,
+    "parent": {
+      "key": "ABC-11",
+      "fields": {
+        "summary": "XY-M1.2.2: Other Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "To Do"
+        }
+      }
+    }
+  }
+}
