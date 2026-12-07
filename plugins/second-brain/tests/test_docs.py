@@ -31,3 +31,8 @@ def test_readme_lists_every_setting():
 def test_every_command_has_description():
     for cmd in (ROOT / "commands").glob("*.md"):
         assert re.search(r"^description: .+$", cmd.read_text(encoding="utf-8"), re.M), cmd.name
+
+
+def test_every_command_in_readme_exists():
+    for name in set(re.findall(r"/second-brain:([a-z-]+)", _readme())):
+        assert (ROOT / "commands" / f"{name}.md").exists(), name
