@@ -22,7 +22,7 @@ Say you ingest this note:
 Sam Rivera (payments lead) explained the Retry Budget: each caller may retry
 at most 10% of its requests, so a slow dependency can't be flooded by retries.
 We agreed to adopt it for the Checkout Service before the January launch.
-I will send Sam the load-test results by Friday 2026-12-05.
+I will send Sam the load-test results by Friday 2026-12-04.
 ```
 
 Claude proposes a review (pages to create or update, possible duplicates, actions found) and, once you approve it, writes:
@@ -56,11 +56,11 @@ Payments lead [1].
 
 `projects/checkout-service.md` gets a decision line ("Adopt the [Retry Budget](../concepts/retry-budget.md) before the January launch [1]"), `sources/2026-12-03-checkout-sync.md` summarises the note and lists every page it touched, and `raw/notes/checkout-sync.md` is the untouched copy every citation points to.
 
-The next morning, `/second-brain:brain-today` shows:
+On Friday 2026-12-04, `/second-brain:brain-today` shows:
 
 ```text
 Due today (1)
-  3f9a1c2e  2026-12-05  me  Send Sam the load-test results  (sources/2026-12-03-checkout-sync.md)
+  3f9a1c2e  2026-12-04  me  Send Sam the load-test results  (sources/2026-12-03-checkout-sync.md)
 ```
 
 ## What you need
@@ -160,7 +160,7 @@ The brain's `CLAUDE.md` holds the page rules Claude follows. You can add your ow
 
 **`error: uncommitted changes in the brain (commit or stash them first)`.** An ingest needs a clean brain so you can review exactly what it changed. Commit (or stash) the files it lists, then run the ingest again.
 
-**`pending batches exist`.** A previous ingest stopped before it finished. Run `/second-brain:brain-ingest` again with the same source: it resumes the pending batches before taking anything new.
+**`pending batches exist`.** A previous ingest stopped before it finished. Run `/second-brain:brain-ingest` again: it finishes the pending batches first. Any new notes you gave it are not picked up in that run, so run it once more for them afterwards.
 
 **`warning: this brain is inside the Obsidian vault ...`.** Your brain folder sits inside another Obsidian vault, so its notes would show up twice there. Add the printed `"<folder>/**"` glob to that vault's `.okf/types.yaml` under `exclude`, or move the brain out into its own folder.
 

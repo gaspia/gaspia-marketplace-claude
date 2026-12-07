@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 from okfmig.brain import DEFAULT_BRAIN_YAML
@@ -45,3 +46,33 @@ def test_plugin_versions_match():
     entry = next(p for p in market["plugins"] if p["name"] == "second-brain")
     assert plugin["version"] == entry["version"] == "0.5.0"
     assert plugin["description"] == entry["description"]
+
+
+def _brain_help() -> str:
+    return (ROOT / "commands" / "brain-help.md").read_text(encoding="utf-8")
+
+
+def test_brain_help_checks_pending_batches_before_validate():
+    # A half-written batch fails validate; the fix is to resume, not to migrate.
+    text = _brain_help()
+    assert text.index('okf_brain.py" next') < text.index('okf_brain.py" validate')
+
+
+def test_brain_help_explains_concept_whenever_no_brain_is_confirmed():
+    assert "If any of checks 1 to 5 fails" in _brain_help()
+
+
+def test_readme_weekdays_match_dates():
+    for weekday, day in re.findall(r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (\d{4}-\d{2}-\d{2})", _readme()):
+        assert date.fromisoformat(day).strftime("%A") == weekday, f"{weekday} {day}"
+
+
+def test_readme_example_task_is_due_on_the_day_shown():
+    readme = _readme()
+    shown = re.search(r"On \w+ (\d{4}-\d{2}-\d{2}), `/second-brain:brain-today` shows", readme)
+    assert shown, "example must say on which day brain-today runs"
+    assert re.search(rf"Due today \(1\)\n  \w{{8}}  {shown.group(1)}  ", readme)
+
+
+def test_readme_does_not_promise_new_notes_on_resume():
+    assert "before taking anything new" not in _readme()

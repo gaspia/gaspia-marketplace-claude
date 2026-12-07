@@ -16,11 +16,11 @@ This command only reads. Never run `init`, `snapshot`, `done`, `task`, `track` o
 3. The folder exists.
 4. It is in git: `git -C "<brain>" rev-parse --show-toplevel`.
 5. It is initialised: `<brain>/.okf/brain.yaml` exists.
-6. It validates: `uv run "${CLAUDE_PLUGIN_ROOT}/scripts/okf_brain.py" validate "<brain>"` exits 0. Warnings are fine; list errors (at most 5, then the count).
-7. No ingest is half done: `uv run "${CLAUDE_PLUGIN_ROOT}/scripts/okf_brain.py" next "<brain>"` prints `no pending batches`.
+6. No ingest is half done: `uv run "${CLAUDE_PLUGIN_ROOT}/scripts/okf_brain.py" next "<brain>"` prints `no pending batches`. Check this before validating: a half-done ingest can leave pages that fail validation until it finishes.
+7. It validates: `uv run "${CLAUDE_PLUGIN_ROOT}/scripts/okf_brain.py" validate "<brain>"` exits 0. Warnings are fine; list errors (at most 5, then the count).
 8. Tasks: read `<brain>/.okf/tasks.json` (no file means none) and count the tasks whose `status` is `open` or `waiting`. Report the count; this check always passes.
 
-If check 2 or 5 fails, start the reply with the README's "What is a second brain?" section in three sentences, before the checklist.
+If any of checks 1 to 5 fails (no brain is set up yet), start the reply with the README's "What is a second brain?" section in three sentences, before the checklist.
 
 End with exactly one next step, for the first `✗`:
 
@@ -31,6 +31,6 @@ End with exactly one next step, for the first `✗`:
 | 3 folder | Create it and `git init` it, or fix the path in `SECOND_BRAIN`. |
 | 4 git | `git init "<brain>"`. |
 | 5 initialised | Run `/second-brain:brain-init`, then commit. |
-| 6 validate | Show the errors. If they are notes not yet in the brain's format, suggest asking Claude to "migrate my brain to OKF" (`okf-migrate`). |
-| 7 pending batches | Run `/second-brain:brain-ingest` again with the same source to finish the pending batches. |
+| 6 pending batches | Run `/second-brain:brain-ingest` again to finish the pending batches. |
+| 7 validate | Show the errors. If they are notes not yet in the brain's format, suggest asking Claude to "migrate my brain to OKF" (`okf-migrate`). |
 | all pass | Print the README's "A typical week" list. If there are no pages in `sources/` yet, lead with `/second-brain:brain-ingest <notes folder>`. |
