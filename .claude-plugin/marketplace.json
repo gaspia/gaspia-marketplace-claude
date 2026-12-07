@@ -10,8 +10,8 @@
     {
       "name": "second-brain",
       "source": "./plugins/second-brain",
-      "description": "Manage an Obsidian second brain in the Open Knowledge Format (OKF)",
-      "version": "0.3.0"
+      "description": "Turn your notes into a linked, cited wiki and a follow-up list, kept as Markdown in git (Obsidian optional)",
+      "version": "0.5.0"
     }
   ]
 }

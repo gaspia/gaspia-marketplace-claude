@@ -3,7 +3,7 @@ description: Change one second brain task: done, defer --until DATE, delegate --
 argument-hint: <done|defer|delegate|drop> <id> [--until YYYY-MM-DD] [--to me|people/<slug>.md|Name]
 ---
 
-Brain: the path in the `SECOND_BRAIN` environment variable (`printenv SECOND_BRAIN`). If it is not set, ask the user for the path and suggest adding `"env": {"SECOND_BRAIN": "<path>"}` to their Claude Code settings.
+Brain: the path in the `SECOND_BRAIN` environment variable (`printenv SECOND_BRAIN`). If it is not set, ask the user for the path and suggest adding `"env": {"SECOND_BRAIN": "<path>"}` to their Claude Code settings, and mention `/second-brain:brain-help` for a setup check.
 
 Run:
 

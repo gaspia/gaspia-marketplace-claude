@@ -3,7 +3,7 @@ description: Track a Jira initiative or value milestone in the second brain, or 
 argument-hint: [<KEY | alias>] [--alias NAME] [--all-milestones]
 ---
 
-Brain: the path in the `SECOND_BRAIN` environment variable (`printenv SECOND_BRAIN`). If it is not set, ask the user for the path and suggest adding `"env": {"SECOND_BRAIN": "<path>"}` to their Claude Code settings.
+Brain: the path in the `SECOND_BRAIN` environment variable (`printenv SECOND_BRAIN`). If it is not set, ask the user for the path and suggest adding `"env": {"SECOND_BRAIN": "<path>"}` to their Claude Code settings, and mention `/second-brain:brain-help` for a setup check.
 
 Run:
 

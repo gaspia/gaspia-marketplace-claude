@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -36,3 +37,11 @@ def test_every_command_has_description():
 def test_every_command_in_readme_exists():
     for name in set(re.findall(r"/second-brain:([a-z-]+)", _readme())):
         assert (ROOT / "commands" / f"{name}.md").exists(), name
+
+
+def test_plugin_versions_match():
+    plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    market = json.loads((ROOT.parents[1] / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
+    entry = next(p for p in market["plugins"] if p["name"] == "second-brain")
+    assert plugin["version"] == entry["version"] == "0.5.0"
+    assert plugin["description"] == entry["description"]
