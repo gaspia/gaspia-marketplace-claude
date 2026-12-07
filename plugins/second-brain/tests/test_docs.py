@@ -1,0 +1,33 @@
+import re
+from pathlib import Path
+
+from okfmig.brain import DEFAULT_BRAIN_YAML
+from ruamel.yaml import YAML
+
+ROOT = Path(__file__).parents[1]
+
+
+def _readme() -> str:
+    return (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def _setting_keys(text: str) -> list[str]:
+    data = YAML(typ="safe").load(text)
+    return [f"{section}.{key}" for section, values in data.items() for key in values]
+
+
+def test_readme_lists_every_command():
+    readme = _readme()
+    for cmd in sorted((ROOT / "commands").glob("*.md")):
+        assert f"/second-brain:{cmd.stem}" in readme, cmd.stem
+
+
+def test_readme_lists_every_setting():
+    readme = _readme()
+    for key in _setting_keys(DEFAULT_BRAIN_YAML):
+        assert f"`{key}`" in readme, key
+
+
+def test_every_command_has_description():
+    for cmd in (ROOT / "commands").glob("*.md"):
+        assert re.search(r"^description: .+$", cmd.read_text(encoding="utf-8"), re.M), cmd.name
