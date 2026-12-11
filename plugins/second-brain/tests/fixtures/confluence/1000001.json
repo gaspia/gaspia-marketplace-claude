@@ -1,0 +1,9 @@
+{
+  "pageId": "1000001",
+  "title": "Status Rollup AD",
+  "url": "https://example.atlassian.net/wiki/spaces/ARCH/pages/1000001/Status+Rollup+AD",
+  "version": 17,
+  "content": "# Status Rollup AD\n\n## Problem\n\nInitiative status is computed by hand from child milestones.\n\n## Solution\n\nRoll status up from milestones to initiatives on every run.\n\n![arch]({OUT}/arch diagram (v2).png)\n\n## Impacted Assets\n\n- Tracking service\n- Status page\n\n## Decisions\n\n- Use the existing milestone status as the single source.\n",
+  "spaceKey": "ARCH",
+  "warnings": []
+}

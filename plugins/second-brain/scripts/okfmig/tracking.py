@@ -5,10 +5,12 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 from okfmig.adf import AdfError
 from okfmig.brain import RAW, WIKI_FOLDERS, BrainSettings
+from okfmig.confluence import ConfluenceFetcher
 from okfmig.frontmatter import first_h1, is_empty_value, parse, set_fields, strip
 from okfmig.ingest import similar_pages
 from okfmig.jira import ChildRef, Fetcher, Issue, JiraError, children, get_issue
@@ -39,6 +41,7 @@ from okfmig.trackpage import (
     project_of,
     render_contributions,
     render_design_work,
+    render_initiative_designs,
     render_status,
     render_vm_table,
     replace_block,
@@ -47,7 +50,11 @@ from okfmig.trackpage import (
     teams_of,
 )
 
+if TYPE_CHECKING:
+    from okfmig.designtrack import DesignPage, DesignRun
+
 TRACKED = ("initiatives", "milestones")
+DESIGNS = "designs"
 _KEY = re.compile(r"^[A-Z][A-Z0-9]+-\d+$")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _URL = re.compile(r"/browse/([A-Z][A-Z0-9]+-\d+)(?![A-Za-z0-9])")
@@ -98,6 +105,16 @@ def tracked_pages(brain: Path) -> list[TrackedPage]:
     return pages
 
 
+def _name_hits(pages: list[TrackedPage], text: str) -> list[TrackedPage]:
+    """The tracked pages whose alias, title or file stem is `text`."""
+    wanted = _norm(text)
+    return [
+        p
+        for p in pages
+        if wanted in {_norm(a) for a in p.aliases} or wanted == _norm(p.title) or wanted == _norm(Path(p.path).stem)
+    ]
+
+
 def resolve_ref(brain: Path, ref: str) -> str:
     text = ref.strip()
     if _KEY.match(text):
@@ -105,12 +122,7 @@ def resolve_ref(brain: Path, ref: str) -> str:
     url = _URL.search(text)
     if url:
         return url.group(1)
-    wanted = _norm(text)
-    hits = [
-        p
-        for p in tracked_pages(brain)
-        if wanted in {_norm(a) for a in p.aliases} or wanted == _norm(p.title) or wanted == _norm(Path(p.path).stem)
-    ]
+    hits = _name_hits(tracked_pages(brain), text)
     if not hits:
         raise TrackError(f"no tracked page matches {ref}")
     if len({p.path for p in hits}) > 1:
@@ -119,8 +131,11 @@ def resolve_ref(brain: Path, ref: str) -> str:
 
 
 def alias_owner(brain: Path, alias: str) -> str | None:
+    """The tracked or design page that has `alias`, or None."""
+    from okfmig.designtrack import design_pages  # noqa: PLC0415  (designtrack imports this module)
+
     wanted = _norm(alias)
-    for p in tracked_pages(brain):
+    for p in [*tracked_pages(brain), *design_pages(brain)]:
         if wanted in {_norm(a) for a in p.aliases}:
             return p.path
     return None
@@ -148,6 +163,9 @@ class TrackOptions:
     all_milestones: bool = False
     adopt: dict[str, str] = field(default_factory=dict)
     no_adopt: frozenset[str] = frozenset()
+    design: str | None = None
+    no_design: str | None = None
+    extract: bool = False
 
 
 @dataclass
@@ -166,6 +184,10 @@ class TrackResult:
     truncated: list[str] = field(default_factory=list)
     adopt_needed: list[AdoptCandidate] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    needs_summary: list[str] = field(default_factory=list)
+    needs_change: list[str] = field(default_factory=list)  # the text after `needs change entry: `
+    skipped: list[str] = field(default_factory=list)
+    images_missing: list[str] = field(default_factory=list)
 
 
 def _message(key: str, exc: Exception) -> str:
@@ -662,6 +684,7 @@ class _Run:
         self.vm_teams: dict[str, tuple[str, ...]] = {}
         self.adopted: dict[str, str] = {}  # new path -> old path
         self.planned_aliases: dict[str, str] = {}  # casefolded alias -> path of the page this run gives it
+        self.designs: DesignRun | None = None
 
     # -- fetch phase -------------------------------------------------------
 
@@ -858,10 +881,14 @@ class _Run:
         blocks = {"status": render_status(page.issue.status, str(since), asof, snap_href, page.issue.assignee)}
         if page.kind == "initiative":
             blocks["value-milestones"] = render_vm_table(self._vm_rows(page), asof)
+            blocks["designs"] = render_initiative_designs(
+                self.designs.initiative_designs(page) if self.designs is not None else []
+            )
         else:
             kids = self.fetch.subtree(page.key)[0]
             blocks["contributions"] = render_contributions(kids, self.settings, project_of(page.key), asof)
-            blocks["design-work"] = render_design_work(kids, self.settings)
+            links, attached = self.designs.links(page) if self.designs is not None else ({}, [])
+            blocks["design-work"] = render_design_work(kids, self.settings, links, attached)
         return blocks
 
     def _fields(self, page: _Page, data: dict, since: object, synced: date, snap: Snapshot) -> dict[str, object]:
@@ -1034,7 +1061,7 @@ def _index(brain: Path, folder: str) -> None:
 
 def _root_index(brain: Path) -> None:
     """Keep links from the root index to the tracked folders' indexes (creating a generated root index if none)."""
-    wanted = [(PurePosixPath(f) / "index.md", Entry(f, f"{f}/index.md", None)) for f in TRACKED]
+    wanted = [(PurePosixPath(f) / "index.md", Entry(f, f"{f}/index.md", None)) for f in (*TRACKED, DESIGNS)]
     path = brain / "index.md"
     old = _read(path) if path.exists() else None
     if old is None:
@@ -1062,14 +1089,37 @@ def _log(brain: Path, today: date, lines: list[str]) -> None:
         log.write_bytes(text.encode("utf-8"))
 
 
-def _check_alias(brain: Path, key: str | None, alias: str | None, pages: list[TrackedPage]) -> None:
+def _check_alias(brain: Path, target: str | None, alias: str | None, has_ref: bool) -> None:
+    """Refuse an alias that another tracked or design page has; `target` is the ref's page path, if it has one."""
     if not alias:
         return
-    if key is None:
+    if not has_ref:
         raise TrackError("--alias needs a ref")
     owner = alias_owner(brain, alias)
-    if owner is not None and next(p.key for p in pages if p.path == owner) != key:
+    if owner is not None and owner != target:
         raise TrackError(f"alias {alias} is already used by {owner}")
+
+
+def _extract_result(brain: Path, design: DesignPage | None) -> TrackResult:
+    from okfmig.designtrack import extract_target  # noqa: PLC0415  (designtrack imports this module)
+
+    if design is None:
+        raise TrackError("--extract needs a design page ref")
+    page, latest, previous = extract_target(brain, design.path)
+    return TrackResult(lines=[f"extract: {page} {latest}" + (f" previous: {previous}" if previous else "")])
+
+
+def _refuse_ambiguous(brain: Path, ref: str | None, design: DesignPage | None) -> None:
+    """Refuse a ref that names both a design page and a tracked initiative or milestone page."""
+    if ref is None or design is None:
+        return
+    text = ref.strip()
+    url = _URL.search(text)
+    key = text if _KEY.match(text) else (url.group(1) if url else None)
+    pages = tracked_pages(brain)
+    tracked = [p.path for p in pages if p.key == key] if key else [p.path for p in _name_hits(pages, text)]
+    if tracked:
+        raise TrackError(f"{ref} matches a design page and a tracked page:\n" + "\n".join([design.path, *tracked]))
 
 
 def track(  # noqa: PLR0913, PLR0917
@@ -1081,16 +1131,29 @@ def track(  # noqa: PLR0913, PLR0917
     options: TrackOptions,
     *,
     now: datetime | None = None,
+    confluence: ConfluenceFetcher | None = None,
 ) -> TrackResult:
-    key = resolve_ref(brain, ref) if ref is not None else None
+    from okfmig.designtrack import DesignRun, resolve_design  # noqa: PLC0415  (designtrack imports this module)
+
+    design = resolve_design(brain, ref) if ref is not None else None
+    _refuse_ambiguous(brain, ref, design)
+    if options.extract:
+        return _extract_result(brain, design)
+    key = resolve_ref(brain, ref) if ref is not None and design is None else None
     run = _Run(brain, fetcher, settings, today, options, key, now)
-    _check_alias(brain, key, options.alias, run.tracked)
+    target = design.path if design is not None else (run.by_key[key].path if key in run.by_key else None)
+    _check_alias(brain, target, options.alias, ref is not None)
+    designs = DesignRun(run, confluence, design)
+    designs.check(key)
     result = run.result
     if not settings.tracking_teams:
         result.warnings.append(NO_TEAMS)
-    for work in _work_list(run.tracked, key):
+    work_list = DesignRun.owner_keys(run, design) if design is not None else _work_list(run.tracked, key)
+    for work in work_list:
         run.gather(work)
-    if key is None:  # a tracked milestone its initiative no longer lists is refreshed as a VM ref
+    designs.fetch_attached()
+    designs.refuse_hld_detach()
+    if key is None and design is None:  # a tracked milestone its initiative no longer lists is refreshed as a VM ref
         for page in run.tracked:
             if page.path.startswith("milestones/") and page.key not in run.milestones:
                 run.gather(page.key)
@@ -1112,16 +1175,27 @@ def track(  # noqa: PLR0913, PLR0917
         moved = set(adoption.moves.values())
         changed = _apply_adoption(brain, adoption)
         result.lines += [f"relinked {rel}" for rel in changed if rel not in moved and rel not in adoption.moves]
+    run.designs = designs
+    designs.discover(ready)
     counts = run.write_all(ready)
-    for folder in TRACKED:
+    design_counts = run.designs.write_all()
+    for folder in (*TRACKED, DESIGNS):
         _index(brain, folder)
     _root_index(brain)
-    if counts["created"] or counts["updated"] or counts["adopted"]:
+    if (
+        counts["created"]
+        or counts["updated"]
+        or counts["adopted"]
+        or design_counts["created"]
+        or design_counts["changed"]
+    ):
         summary = (
             f"* **Track**: {counts['updated']} pages updated, {counts['created']} created, "
-            f"{counts['adopted']} adopted, {len(result.status_changes)} status changes"
+            f"{counts['adopted']} adopted, {len(result.status_changes)} status changes, "
+            f"{design_counts['changed']} designs changed, {design_counts['created']} created"
         )
         changes = [f"* **Track**: {c.replace(': ', ' ', 1)}" for c in result.status_changes]
+        changes += [f"* **Track**: {c}" for c in run.designs.changes]
         _log(brain, today, [summary, *changes])
     return result
 

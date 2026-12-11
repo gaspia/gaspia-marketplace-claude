@@ -17,6 +17,7 @@ WIKI_FOLDERS: dict[str, str] = {
     "milestones": "milestone",
     "areas": "area",
     "people": "person",
+    "designs": "design",
     "decisions": "decision",
     "sources": "source",
 }

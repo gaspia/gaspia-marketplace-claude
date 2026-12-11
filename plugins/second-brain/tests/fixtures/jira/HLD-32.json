@@ -1,0 +1,77 @@
+{
+  "key": "HLD-32",
+  "fields": {
+    "summary": "Rollup storage options",
+    "issuetype": {
+      "name": "HLD"
+    },
+    "status": {
+      "name": "In Review",
+      "statusCategory": {
+        "key": "indeterminate",
+        "name": "indeterminate"
+      }
+    },
+    "project": {
+      "key": "HLD",
+      "name": "Design Docs"
+    },
+    "assignee": {
+      "displayName": "Bruno Costa"
+    },
+    "duedate": null,
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Design: "
+            },
+            {
+              "type": "inlineCard",
+              "attrs": {
+                "url": "https://example.atlassian.net/wiki/spaces/ARCH/pages/1000002/Rollup+Storage+AD"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Alternative draft",
+              "marks": [
+                {
+                  "type": "link",
+                  "attrs": {
+                    "href": "https://docs.google.com/document/d/abc"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "customfield_15370": null,
+    "customfield_15827": null,
+    "parent": {
+      "key": "ABC-10",
+      "fields": {
+        "summary": "XY-M1.2.1: Example Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "Solution Design"
+        }
+      }
+    }
+  }
+}

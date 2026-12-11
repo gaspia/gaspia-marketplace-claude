@@ -92,7 +92,7 @@ def test_init_merges_existing(tmp_path: Path) -> None:
     assert claude.startswith(f"# Mine\nkeep me\n\n{brain.MARKER_START}\n")
     cfg = load(root / ".okf" / "types.yaml")
     assert [r.pattern for r in cfg.rules][:2] == ["notes/**", "concepts/**"]
-    assert len(cfg.rules) == 9 and cfg.exclude == ["raw/**"]
+    assert len(cfg.rules) == 10 and cfg.exclude == ["raw/**"]
     snapshot = {p: p.read_bytes() for p in (root / "CLAUDE.md", root / ".okf" / "types.yaml")}
     assert init_brain(root) == []
     assert all(p.read_bytes() == data for p, data in snapshot.items())
@@ -214,3 +214,9 @@ def test_init_appends_tracking_section(tmp_path: Path) -> None:
     assert load_settings(root).tracking_jira_base_url == ""
     init_brain(root)
     assert path.read_text(encoding="utf-8") == text
+
+
+def test_init_creates_designs_folder(tmp_path: Path) -> None:
+    init_brain(tmp_path / "b")
+    assert (tmp_path / "b" / "designs").is_dir()
+    assert "`designs/`" in (tmp_path / "b" / "CLAUDE.md").read_text(encoding="utf-8")

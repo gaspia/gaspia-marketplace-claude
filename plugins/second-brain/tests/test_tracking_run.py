@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from confluencefake import FakeConfluence
 from jirafake import FakeFetcher
 from okfmig import adf
 from okfmig.brain import BrainSettings, init_brain
@@ -18,6 +19,12 @@ SETTINGS = BrainSettings(tracking_teams=("Team X",))
 MS = "milestones/xy-m1-2-1-example-milestone.md"
 MS2 = "milestones/xy-m1-2-2-other-milestone.md"
 INI = "initiatives/xy-m1-2-example-initiative.md"
+DESIGNS = ("designs/milestone-flow-diagram.md", "designs/rollup-storage-ad.md", "designs/status-rollup-ad.md")
+
+
+def design_lines(verb: str) -> list[str]:
+    """The lines for the designs of ABC-10's HLDs (see test_design_run.py)."""
+    return [f"{verb} {d}" for d in DESIGNS]
 
 
 @pytest.fixture
@@ -34,7 +41,7 @@ def fix(tmp_path: Path) -> Path:
 
 def run(brain: Path, ref: str | None, fix: Path, today: date = TODAY, **kw: object):
     fetcher = FakeFetcher(fix, fail=kw.pop("fail", frozenset()))
-    result = track(brain, ref, fetcher, SETTINGS, today, TrackOptions(**kw))
+    result = track(brain, ref, fetcher, SETTINGS, today, TrackOptions(**kw), confluence=FakeConfluence())
     return result, fetcher
 
 
@@ -86,7 +93,7 @@ def test_track_vm_creates_pages(brain: Path, fix: Path) -> None:
     )
     assert meta(brain, INI)["aliases"] == ["XY-M1.2"]
     assert result.needs_framing == [INI, MS]
-    assert sorted(result.lines) == [f"created {INI}", f"created {MS}"]
+    assert sorted(result.lines) == [*design_lines("created"), f"created {INI}", f"created {MS}"]
     assert result.failed == [] and result.status_changes == []
     assert not (brain / MS2).exists()
 
@@ -112,7 +119,7 @@ def test_track_rerun_same_day_is_noop(brain: Path, fix: Path) -> None:
     before = tree(brain)
     result, _ = run(brain, "ABC-1", fix)
     assert tree(brain) == before
-    assert sorted(result.lines) == [f"unchanged {INI}", f"unchanged {MS}"]
+    assert sorted(result.lines) == [*design_lines("unchanged"), f"unchanged {INI}", f"unchanged {MS}"]
 
 
 def test_track_rerun_next_day_only_dates(brain: Path, fix: Path) -> None:
@@ -122,7 +129,7 @@ def test_track_rerun_next_day_only_dates(brain: Path, fix: Path) -> None:
     result, _ = run(brain, "ABC-1", fix, today=NEXT)
     assert raw_files(brain) == sorted(p for p in before if p.startswith("raw/"))
     assert (brain / "log.md").read_bytes() == log
-    assert sorted(result.lines) == [f"refreshed {INI}", f"refreshed {MS}"]
+    assert sorted(result.lines) == [*design_lines("refreshed"), f"refreshed {INI}", f"refreshed {MS}"]
     for rel in (INI, MS):
         old = before[rel].decode("utf-8")
         new = (brain / rel).read_text(encoding="utf-8")
@@ -232,7 +239,7 @@ def test_track_refresh_all(brain: Path, fix: Path) -> None:
     result, fetcher = run(brain, None, fix, today=NEXT)
     assert 'search parent = ABC-1 AND issuetype = "Value Milestone"' in fetcher.calls
     assert "search parent = ABC-11" in fetcher.calls
-    assert sorted(result.lines) == [f"updated {INI}", f"updated {MS}"]
+    assert sorted(result.lines) == [*design_lines("refreshed"), f"updated {INI}", f"updated {MS}"]
     assert len(fetcher.calls) == len(set(fetcher.calls))
     assert meta(brain, MS)["jira_status"] == "Delivery"
 
@@ -299,13 +306,15 @@ def test_track_curated_index_gets_missing_entries(brain: Path, fix: Path) -> Non
 
 
 def test_track_warns_without_teams(brain: Path, fix: Path) -> None:
-    result = track(brain, "ABC-10", FakeFetcher(fix), BrainSettings(), TODAY, TrackOptions())
+    result = track(
+        brain, "ABC-10", FakeFetcher(fix), BrainSettings(), TODAY, TrackOptions(), confluence=FakeConfluence()
+    )
     assert result.warnings == ["tracking.teams is empty; no epics are marked as yours"]
 
 
 def test_track_timestamp_from_now(brain: Path, fix: Path) -> None:
     now = datetime(2026, 11, 20, 10, 30, 5, tzinfo=UTC)
-    track(brain, "ABC-10", FakeFetcher(fix), SETTINGS, TODAY, TrackOptions(), now=now)
+    track(brain, "ABC-10", FakeFetcher(fix), SETTINGS, TODAY, TrackOptions(), now=now, confluence=FakeConfluence())
     assert meta(brain, MS)["timestamp"] == "2026-11-20T10:30:05+00:00"
 
 
@@ -340,7 +349,7 @@ def test_track_refresh_wrong_type_fails_entry(brain: Path, fix: Path) -> None:
     set_status(fix, "ABC-10", "Delivery")
     result, _ = run(brain, None, fix, today=NEXT)
     assert result.failed == ["milestones/epic.md: ABC-20 is a Epic, not an initiative or value milestone"]
-    assert sorted(result.lines) == [f"updated {INI}", f"updated {MS}"]
+    assert sorted(result.lines) == [*design_lines("refreshed"), f"updated {INI}", f"updated {MS}"]
     with pytest.raises(TrackError, match="ABC-20 is a Epic"):
         run(brain, "ABC-20", fix, today=NEXT)
 
@@ -443,6 +452,7 @@ def test_track_regenerates_generated_root_index(brain: Path, fix: Path) -> None:
     run(brain, "ABC-10", fix)
     subs = [
         concepts,
+        Entry("designs", "designs/index.md", None),
         Entry("initiatives", "initiatives/index.md", None),
         Entry("milestones", "milestones/index.md", None),
     ]
@@ -458,7 +468,7 @@ def test_track_adds_missing_links_to_curated_root_index(brain: Path, fix: Path) 
     run(brain, "ABC-10", fix)
     root = (brain / "index.md").read_text(encoding="utf-8")
     assert root.startswith(curated)
-    assert root.endswith("# Unlisted\n\n* [initiatives](initiatives/index.md)\n")
+    assert root.endswith("# Unlisted\n\n* [initiatives](initiatives/index.md)\n* [designs](designs/index.md)\n")
 
 
 def test_track_without_jira_base_url_has_no_links(brain: Path, fix: Path) -> None:
@@ -471,7 +481,7 @@ def test_track_without_jira_base_url_has_no_links(brain: Path, fix: Path) -> Non
 
 def test_track_with_jira_base_url_links_keys(brain: Path, fix: Path) -> None:
     settings = BrainSettings(tracking_teams=("Team X",), tracking_jira_base_url="https://example.atlassian.net/")
-    track(brain, "ABC-10", FakeFetcher(fix), settings, TODAY, TrackOptions())
+    track(brain, "ABC-10", FakeFetcher(fix), settings, TODAY, TrackOptions(), confluence=FakeConfluence())
     assert meta(brain, MS)["jira_url"] == "https://example.atlassian.net/browse/ABC-10"
     assert meta(brain, INI)["jira_url"] == "https://example.atlassian.net/browse/ABC-1"
     body = (brain / MS).read_text(encoding="utf-8")

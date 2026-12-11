@@ -27,8 +27,8 @@ class Snapshot:
     description_sha256: str
 
 
-def description_md(issue: Issue) -> str:
-    return adf_to_md(issue.description) or "(no description)\n"
+def description_md(issue: Issue, images: dict[str, str] | None = None) -> str:
+    return adf_to_md(issue.description, images) or "(no description)\n"
 
 
 def _demote(text: str) -> str:
@@ -50,7 +50,7 @@ def _key_order(key: str) -> tuple[str, int, str]:
     return (match.group(1), int(match.group(2)), key) if match else (key, 0, key)
 
 
-def render_snapshot(issue: Issue, kids: Kids) -> str:
+def render_snapshot(issue: Issue, kids: Kids, images: dict[str, str] | None = None) -> str:
     lines = [
         f"# {issue.key} {issue.summary}",
         "",
@@ -63,7 +63,7 @@ def render_snapshot(issue: Issue, kids: Kids) -> str:
         "",
         "## Description",
         "",
-        _demote(description_md(issue)).rstrip("\n"),
+        _demote(description_md(issue, images)).rstrip("\n"),
     ]
     if kids:
         lines += ["", "## Children", ""]
@@ -85,6 +85,14 @@ def _latest(folder: Path) -> Path | None:
     return best
 
 
+def _next_stem(folder: Path, today: date) -> str:
+    stem, n = today.isoformat(), 1
+    while (folder / f"{stem}.md").exists() or (folder / f"{stem}.json").exists():
+        n += 1
+        stem = f"{today.isoformat()}-{n}"
+    return stem
+
+
 def _rel(brain: Path, path: Path) -> str:
     return path.relative_to(brain).as_posix()
 
@@ -100,18 +108,17 @@ def _child_raw(ref: ChildRef, viewed: Issue | None) -> dict:
     return {"Key": ref.key, "Summary": ref.summary, "Status": ref.status, "Assignee": ref.assignee}
 
 
-def write_snapshot(brain: Path, issue: Issue, kids: Kids, today: date) -> Snapshot:
-    sha = hashlib.sha256(description_md(issue).encode("utf-8")).hexdigest()
-    text = render_snapshot(issue, kids)
+def write_snapshot(
+    brain: Path, issue: Issue, kids: Kids, today: date, images: dict[str, str] | None = None
+) -> Snapshot:
+    sha = hashlib.sha256(description_md(issue, images).encode("utf-8")).hexdigest()
+    text = render_snapshot(issue, kids, images)
     folder = brain / RAW / "jira" / issue.key
     latest = _latest(folder)
     if latest is not None and latest.read_text(encoding="utf-8") == text:
         return Snapshot(_rel(brain, latest), _rel(brain, latest.with_suffix(".json")), False, sha)
     folder.mkdir(parents=True, exist_ok=True)
-    stem, n = today.isoformat(), 1
-    while (folder / f"{stem}.md").exists() or (folder / f"{stem}.json").exists():
-        n += 1
-        stem = f"{today.isoformat()}-{n}"
+    stem = _next_stem(folder, today)
     md, js = folder / f"{stem}.md", folder / f"{stem}.json"
     payload = {
         "issue": issue.raw,

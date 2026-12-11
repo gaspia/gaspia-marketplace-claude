@@ -1,6 +1,6 @@
 # Tracking: framing rules
 
-Read this once before framing tracked pages (`initiative` and `milestone`). `track` writes the Jira facts into managed blocks and the snapshot; you write the frame, the sections that distill the Jira description.
+Read this once before framing tracked pages (`initiative` and `milestone`) or writing a design's Summary and change entries (`design`, see [Designs](#designs)). `track` writes the Jira and Confluence facts into managed blocks and the snapshots; you write the frame, the sections that distill the source.
 
 ## Which pages need framing
 
@@ -35,3 +35,38 @@ Write exactly `Not defined in the source (as of <YYYY-MM-DD>).` with the date of
 ## Style
 
 Plain punctuation: no em dashes. Keep the source's own terms and names.
+
+## Designs
+
+A `design` page (`designs/`) tracks one architecture design (AD/HLD) of a tracked milestone or initiative, from a Confluence page or an HLD's Jira description. Its sections, in order: `## Summary` and `## Changes` (yours), managed `## Source`, `## Related designs` and `## Extracted` (the script's), notes `## Decisions` and `## Open questions`, then `# Citations`. Snapshots live under `raw/confluence/<pageId>/` or `raw/jira/<KEY>/`, their images under `images/` next to them; snapshot `.md` files link the images by relative path, so open the image files to see the diagrams.
+
+`track` prints `needs summary: <path>` when the content changed since the Summary was written, and `needs change entry: <path> <previous> <new>[ v<old> -> v<new>]` when it changed since the last change entry. After writing both, `track-framed <path>` records them.
+
+### Summary
+
+- What the design proposes now: a short paragraph, then a few bullets: the solution, the impacted assets and their owning teams, the key directions or decisions, and the open questions. Only what the latest snapshot says, cited `[n]`; the same "distill, do not improve" rules as the frame.
+- Read the diagrams as well as the text. When the design has a main architecture diagram, embed it below the paragraph with a page-relative path, for example `![Release dashboard components](../raw/confluence/1000001/images/3f9a1c2e4b5d-architecture.png)`.
+- An inferred relation gets one cited line saying why, for example `Details the notifications part of [Release management AD](release-management-ad.md) [2].`
+- Rewrite the whole Summary each time; it describes the current version only. History belongs in Changes.
+
+### Change entries
+
+- One entry per refresh that found changes, however many versions it spans, at the top of `## Changes` (newest first): `- <YYYY-MM-DD>, v<old> → v<new>: <what changed>. [n]` for Confluence, `- <YYYY-MM-DD>: <what changed>. [n]` for a Jira description. The date is the day you write it; cite the new snapshot.
+- Say what changed in the design: the solution, requirements, impacted assets and teams, sequencing, decisions, analyses filled in or removed, open questions added or closed. A few clauses separated by semicolons, not a paraphrase of the document, and not wording edits.
+- Read the diff and look at every new or changed image (and the one it replaces, when you can tell by name or position). A changed diagram is a change: say what it now shows differently.
+- When only the wording changed, the entry text is exactly `wording only, no change to the design`. When the only difference is images that were missing before and are now downloaded, it is exactly `images now available, no change to the design`.
+- Never edit, reorder or remove earlier entries, including the script's `first seen` entry.
+
+### Relations
+
+Relations come from evidence in the design's own content, never from similar titles or a shared milestone alone:
+
+- `part_of` (at most one): the design says it details, extends or covers a part of another tracked design, or is a sub-design of it, and links its Confluence page or names it.
+- `related`: the design links or names another tracked design as a dependency, a counterpart or required reading, without being part of it.
+- No such evidence: no relation. Candidates are the other designs of the same milestones and initiatives (read their Summaries) and any tracked design the content links (Confluence URL or page id) or names.
+
+Record each with `track-relate <path> --part-of <other> --inferred` or `--related <other> --inferred`. A refusal for a pair set or removed by hand is final for inference: skip it. Never use `--unrelate` yourself; removing a relation is the user's call.
+
+### What you never touch on a design page
+
+The managed blocks between `<!-- okf-track:NAME -->` markers, the frontmatter (the script and `track-framed` / `track-extracted` set it, including `summary_sha256`, `changes_sha256` and `extracted*`), and the notes sections, which ingest fills.

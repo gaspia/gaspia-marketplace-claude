@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from confluencefake import FakeConfluence
 from jirafake import FakeFetcher
 from okfmig.brain import BrainSettings, init_brain
 from okfmig.brainvalidate import validate_brain
@@ -342,7 +343,13 @@ def _tracked_brain(tmp_path: Path, key: str = "ABC-10") -> Path:
     brain = tmp_path / "brain"
     init_brain(brain)
     result = track(
-        brain, key, FakeFetcher(fix), BrainSettings(tracking_teams=("Team X",)), _TRACK_TODAY, TrackOptions()
+        brain,
+        key,
+        FakeFetcher(fix),
+        BrainSettings(tracking_teams=("Team X",)),
+        _TRACK_TODAY,
+        TrackOptions(),
+        confluence=FakeConfluence(),
     )
     assert not result.failed
     return brain
@@ -449,7 +456,7 @@ def test_adopted_page_validates(tmp_path: Path) -> None:
     (brain / "projects" / "m1-2-1-example.md").write_text(_PROJECT, encoding="utf-8")
     settings = BrainSettings(tracking_teams=("Team X",))
     options = TrackOptions(adopt={"ABC-10": "projects/m1-2-1-example.md"})
-    track(brain, "ABC-10", FakeFetcher(fix), settings, _TRACK_TODAY, options)
+    track(brain, "ABC-10", FakeFetcher(fix), settings, _TRACK_TODAY, options, confluence=FakeConfluence())
     _write_root_index(brain)
     adopted = "milestones/m1-2-1-example.md"
     assert (brain / adopted).is_file()
@@ -491,3 +498,192 @@ Testing in progress.
 
 1. [Example notes](../raw/notes/example.md)
 """
+
+
+# --- design pages and superseded decisions ---------------------------------------------------------------------
+
+_BODY = "# Design\n\n## Summary\n\nx\n\n## Changes\n\ny\n"
+
+
+def _brain_with(tmp_path: Path, files: dict[str, str]) -> Path:
+    brain = tmp_path / "brain"
+    init_brain(brain)
+    _write_root_index(brain)
+    for rel, text in files.items():
+        path = brain / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return brain
+
+
+def _design(body: str = _BODY, **fields: str | None) -> str:
+    base: dict[str, str | None] = {
+        "type": "design",
+        "design_source": "confluence",
+        "confluence": "1000001",
+        "milestones": "\n  - ../milestones/m1.md",
+    }
+    base.update(fields)
+    lines = [f"{k}: {v}" if not (v or "").startswith("\n") else f"{k}:{v}" for k, v in base.items() if v is not None]
+    return "---\n" + "\n".join(lines) + "\n---\n" + body
+
+
+_M1 = "---\ntype: milestone\njira: ABC-1\n---\n# M1\n\n" + "".join(f"## {h}\n\nx\n\n" for h in MILESTONE_FRAME)
+
+
+def _errors(brain: Path) -> list[str]:
+    return validate_brain(brain).errors
+
+
+def test_valid_design_is_clean(tmp_path: Path) -> None:
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(), "milestones/m1.md": _M1})
+    report = validate_brain(brain)
+    assert report.errors == []
+    assert report.warnings == BASELINE
+
+
+def test_design_index_is_not_a_design(tmp_path: Path) -> None:
+    brain = _brain_with(tmp_path, {"designs/index.md": "---\ntype: design\n---\n# Designs\n"})
+    assert not [e for e in _errors(brain) if "designs/index.md" in e and "design page" in e]
+
+
+def test_design_needs_source(tmp_path: Path) -> None:
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(confluence=None), "milestones/m1.md": _M1})
+    assert "designs/a.md: a confluence design needs a confluence page id" in _errors(brain)
+
+
+def test_design_needs_owner(tmp_path: Path) -> None:
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(milestones="[]")})
+    assert "designs/a.md: a design page needs at least one milestone or initiative" in _errors(brain)
+
+
+def test_design_without_owner_fields_needs_owner(tmp_path: Path) -> None:
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(milestones=None)})
+    assert "designs/a.md: a design page needs at least one milestone or initiative" in _errors(brain)
+
+
+def test_unlinked_design_with_empty_owner_lists_is_valid(tmp_path: Path) -> None:
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(milestones="[]", initiatives="[]")})
+    assert not [e for e in _errors(brain) if "needs at least one milestone" in e]
+
+
+def test_unlinked_design_with_unlinked_line_is_valid(tmp_path: Path) -> None:
+    body = (
+        "# Design\n\n## Source\n\n<!-- okf-track:source -->\n"
+        "No longer linked from any tracked milestone (as of 2026-11-01).\n<!-- /okf-track:source -->\n\n"
+        "## Summary\n\nx\n\n## Changes\n\ny\n"
+    )
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(body=body, milestones="[]")})
+    assert not [e for e in _errors(brain) if "needs at least one milestone" in e]
+
+
+def test_owner_must_resolve(tmp_path: Path) -> None:
+    brain = _brain_with(
+        tmp_path,
+        {"designs/a.md": _design(milestones="\n  - ../milestones/gone.md", initiatives="\n  - ../initiatives/gone.md")},
+    )
+    errors = _errors(brain)
+    assert "designs/a.md: milestones entry ../milestones/gone.md does not resolve" in errors
+    assert "designs/a.md: initiatives entry ../initiatives/gone.md does not resolve" in errors
+
+
+def test_attached_must_be_an_owner(tmp_path: Path) -> None:
+    files = {
+        "designs/a.md": _design(attached="\n  - ../milestones/m1.md\n  - ../milestones/m2.md\n  - ../milestones/zz.md"),
+        "milestones/m1.md": _M1,
+        "milestones/m2.md": _M1.replace("ABC-1", "ABC-2"),
+    }
+    errors = _errors(_brain_with(tmp_path, files))
+    assert "designs/a.md: attached entry ../milestones/m2.md is not one of its milestones or initiatives" in errors
+    assert "designs/a.md: attached entry ../milestones/zz.md is not one of its milestones or initiatives" in errors
+    assert not [e for e in errors if "m1.md is not one" in e]
+
+
+def test_part_of_and_related_must_be_designs(tmp_path: Path) -> None:
+    files = {
+        "designs/a.md": _design(part_of="../milestones/m1.md", related="\n  - ../designs/nope.md"),
+        "milestones/m1.md": _M1,
+    }
+    errors = _errors(_brain_with(tmp_path, files))
+    assert "designs/a.md: part_of ../milestones/m1.md is not a design page" in errors
+    assert "designs/a.md: related ../designs/nope.md is not a design page" in errors
+
+
+def test_part_of_cycle(tmp_path: Path) -> None:
+    files = {
+        "designs/a.md": _design(part_of="b.md"),
+        "designs/b.md": _design(confluence="1000002", part_of="a.md"),
+        "milestones/m1.md": _M1,
+    }
+    errors = _errors(_brain_with(tmp_path, files))
+    assert "designs/a.md: part_of cycle: designs/a.md, designs/b.md, designs/a.md" in errors
+
+
+def test_two_designs_one_confluence_page(tmp_path: Path) -> None:
+    files = {"designs/a.md": _design(), "designs/b.md": _design(), "milestones/m1.md": _M1}
+    assert "confluence page 1000001 is tracked by designs/a.md and designs/b.md" in _errors(
+        _brain_with(tmp_path, files)
+    )
+
+
+def test_two_designs_one_jira_hld(tmp_path: Path) -> None:
+    def jira(**f: str | None) -> str:
+        return _design(design_source="jira", confluence=None, hld="\n  - ABC-31", **f)
+
+    files = {"designs/a.md": jira(), "designs/b.md": jira(), "milestones/m1.md": _M1}
+    assert "jira HLD ABC-31 is used by designs/a.md and designs/b.md" in _errors(_brain_with(tmp_path, files))
+
+
+def test_snapshots_must_be_under_raw(tmp_path: Path) -> None:
+    files = {
+        "designs/a.md": _design(snapshot="../raw/missing.md", extracted_snapshot="b.md"),
+        "designs/b.md": _design(confluence="1000002"),
+        "milestones/m1.md": _M1,
+    }
+    errors = _errors(_brain_with(tmp_path, files))
+    assert "designs/a.md: snapshot ../raw/missing.md is not an existing file under raw/" in errors
+    assert "designs/a.md: extracted_snapshot b.md is not an existing file under raw/" in errors
+
+
+def test_design_unpaired_marker_and_missing_frame(tmp_path: Path) -> None:
+    body = "# D\n\n<!-- okf-track:source -->\nx\n"
+    brain = _brain_with(tmp_path, {"designs/a.md": _design(body), "milestones/m1.md": _M1})
+    report = validate_brain(brain)
+    assert "designs/a.md: unpaired okf-track:source marker" in report.errors
+    assert "designs/a.md: frame section ## Summary is missing" in report.warnings
+    assert "designs/a.md: frame section ## Changes is missing" in report.warnings
+
+
+def test_duplicate_alias_across_design_and_tracked(tmp_path: Path) -> None:
+    files = {
+        "designs/a.md": _design(aliases="\n  - Shared"),
+        "milestones/m1.md": "---\ntype: milestone\njira: ABC-1\naliases:\n  - shared\n---\n# M1\n",
+    }
+    assert "alias shared is used by milestones/m1.md and designs/a.md" in _errors(_brain_with(tmp_path, files))
+
+
+def test_superseded_by_must_resolve(tmp_path: Path) -> None:
+    files = {
+        "decisions/x.md": "---\ntype: decision\nsuperseded_by: ../decisions/y.md\n---\n# X\n",
+        "decisions/ok.md": "---\ntype: decision\nsuperseded_by: x.md\n---\n# Ok\n",
+    }
+    errors = _errors(_brain_with(tmp_path, files))
+    assert "decisions/x.md: superseded_by ../decisions/y.md does not resolve" in errors
+    assert not [e for e in errors if e.startswith("decisions/ok.md")]
+
+
+def test_design_source_must_be_known(tmp_path: Path) -> None:
+    files = {
+        "designs/a.md": _design(design_source=None, confluence=None, milestones="[]"),
+        "designs/b.md": _design(design_source="confluense"),
+        "milestones/m1.md": _M1,
+    }
+    errors = _errors(_brain_with(tmp_path, files))
+    assert "designs/a.md: design_source must be confluence or jira" in errors
+    assert "designs/a.md: a design page needs at least one milestone or initiative" in errors
+    assert "designs/b.md: design_source must be confluence or jira" in errors
+
+
+def test_jira_design_needs_hld(tmp_path: Path) -> None:
+    files = {"designs/a.md": _design(design_source="jira", confluence="1000001"), "milestones/m1.md": _M1}
+    assert "designs/a.md: a jira design needs an hld key" in _errors(_brain_with(tmp_path, files))

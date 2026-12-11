@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from confluencefake import FakeConfluence
 from jirafake import FakeFetcher
 from okfmig.brain import BrainSettings, init_brain
 from okfmig.frontmatter import parse
@@ -92,7 +93,7 @@ def fix(tmp_path: Path) -> Path:
 
 
 def run(brain: Path, fix: Path, **kw: object):
-    return track(brain, "ABC-10", FakeFetcher(fix), SETTINGS, TODAY, TrackOptions(**kw))
+    return track(brain, "ABC-10", FakeFetcher(fix), SETTINGS, TODAY, TrackOptions(**kw), confluence=FakeConfluence())
 
 
 def tree(brain: Path) -> dict[str, bytes]:
@@ -262,7 +263,15 @@ def test_adopt_keeps_old_title_as_alias(brain: Path, fix: Path) -> None:
     data = parse((brain / NEW).read_text(encoding="utf-8")).data
     assert data["title"] == "XY-M1.2.1: Example Milestone"
     assert "M1.2.1 Example milestone notes" in data["aliases"] and "Example VM" in data["aliases"]
-    result = track(brain, "M1.2.1 Example milestone notes", FakeFetcher(fix), SETTINGS, TODAY, TrackOptions())
+    result = track(
+        brain,
+        "M1.2.1 Example milestone notes",
+        FakeFetcher(fix),
+        SETTINGS,
+        TODAY,
+        TrackOptions(),
+        confluence=FakeConfluence(),
+    )
     assert f"unchanged {NEW}" in result.lines
 
 

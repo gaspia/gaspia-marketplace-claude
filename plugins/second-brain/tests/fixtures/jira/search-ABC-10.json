@@ -27,6 +27,34 @@
       "Status": "Done",
       "Assignee": "Ana Silva",
       "Type": "HLD"
+    },
+    {
+      "Key": "HLD-31",
+      "Summary": "Status rollup storage",
+      "Status": "In Review",
+      "Assignee": "Ana Silva",
+      "Type": "HLD"
+    },
+    {
+      "Key": "HLD-32",
+      "Summary": "Rollup storage options",
+      "Status": "In Review",
+      "Assignee": "Bruno Costa",
+      "Type": "HLD"
+    },
+    {
+      "Key": "HLD-33",
+      "Summary": "Milestone flow diagram",
+      "Status": "In Review",
+      "Assignee": "Carla Reis",
+      "Type": "HLD"
+    },
+    {
+      "Key": "HLD-34",
+      "Summary": "Notification fan-out",
+      "Status": "To Do",
+      "Assignee": "Ana Silva",
+      "Type": "HLD"
     }
   ],
   "IsLast": true

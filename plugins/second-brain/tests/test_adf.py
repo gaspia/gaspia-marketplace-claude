@@ -127,3 +127,41 @@ def test_adf_nested_list_renders_each_child_once(monkeypatch: pytest.MonkeyPatch
         item = {"type": "listItem", "content": [para(text("x")), {"type": "bulletList", "content": [item]}]}
     adf_to_md(doc({"type": "bulletList", "content": [item]}))
     assert calls.count("paragraph") == 7
+
+
+MEDIA_DOC = doc({"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "a1b2", "alt": "flow.png"}}]})
+
+
+def test_adf_media_without_map_unchanged():
+    assert adf_to_md(MEDIA_DOC) == "[image]\n"
+    assert adf_to_md(MEDIA_DOC, {}) == "[image]\n"
+
+
+def test_adf_media_with_map_links_by_alt_then_id():
+    assert adf_to_md(MEDIA_DOC, {"flow.png": "images/x-flow.png"}) == "![flow.png](images/x-flow.png)\n"
+    by_id = doc({"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "a1b2"}}]})
+    assert adf_to_md(by_id, {"a1b2": "images/y"}) == "![a1b2](images/y)\n"
+    assert adf_to_md(MEDIA_DOC, {"other.png": "images/z"}) == "[image]\n"
+
+
+def test_adf_media_group_renders_one_image_per_media_node():
+    group = doc(
+        {
+            "type": "mediaGroup",
+            "content": [
+                {"type": "media", "attrs": {"alt": "a.png", "type": "file"}},
+                {"type": "media", "attrs": {"alt": "b.png", "type": "file"}},
+            ],
+        }
+    )
+    assert adf_to_md(group, {"a.png": "images/a", "b.png": "images/b"}) == "![a.png](images/a)\n\n![b.png](images/b)\n"
+    assert adf.media_names(group) == ["a.png", "b.png"]
+
+
+def test_adf_media_names_only_named_attachments():
+    nodes = [
+        {"type": "media", "attrs": {"type": "external", "url": "https://e.com/x.png"}},
+        {"type": "media", "attrs": {"type": "file"}},
+        {"type": "media", "attrs": {"type": "file", "id": "q1"}},
+    ]
+    assert adf.media_names(doc({"type": "mediaGroup", "content": nodes})) == ["q1"]

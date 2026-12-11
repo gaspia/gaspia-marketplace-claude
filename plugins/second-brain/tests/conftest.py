@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+pytest_plugins = ["designfix"]  # the design tests' fixtures: brain, fix, conf, conf_failing
+
 Files = dict[str, str | bytes]
 
 

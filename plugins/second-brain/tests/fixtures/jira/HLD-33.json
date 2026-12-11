@@ -1,0 +1,71 @@
+{
+  "key": "HLD-33",
+  "fields": {
+    "summary": "Milestone flow diagram",
+    "issuetype": {
+      "name": "HLD"
+    },
+    "status": {
+      "name": "In Review",
+      "statusCategory": {
+        "key": "indeterminate",
+        "name": "indeterminate"
+      }
+    },
+    "project": {
+      "key": "HLD",
+      "name": "Design Docs"
+    },
+    "assignee": {
+      "displayName": "Carla Reis"
+    },
+    "duedate": null,
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "The flow is sketched below."
+            }
+          ]
+        },
+        {
+          "type": "mediaSingle",
+          "attrs": {
+            "layout": "center"
+          },
+          "content": [
+            {
+              "type": "media",
+              "attrs": {
+                "id": "a1b2",
+                "type": "file",
+                "collection": "",
+                "alt": "flow.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "customfield_15370": null,
+    "customfield_15827": null,
+    "parent": {
+      "key": "ABC-10",
+      "fields": {
+        "summary": "XY-M1.2.1: Example Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "Solution Design"
+        }
+      }
+    }
+  }
+}

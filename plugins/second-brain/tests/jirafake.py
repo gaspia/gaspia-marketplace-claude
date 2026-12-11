@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 from okfmig.jira import JiraError
@@ -35,3 +36,12 @@ class FakeFetcher:
         if wanted:
             data["Issues"] = [i for i in data["Issues"] if i.get("Type") == wanted.group(1)]
         return data
+
+    def download_attachments(self, key: str, out: Path) -> None:
+        self.calls.append(f"attachments {key}")
+        if key in self.fail:
+            raise JiraError("boom")
+        src = self.dir / "attachments" / key
+        if src.is_dir():
+            for f in sorted(src.iterdir()):
+                shutil.copy(f, Path(out) / f.name)

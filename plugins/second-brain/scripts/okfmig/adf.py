@@ -1,5 +1,6 @@
 """Convert Jira's Atlassian Document Format (ADF) to markdown. Pure stdlib; odd input renders as placeholders."""
 
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
@@ -9,20 +10,63 @@ class AdfError(ValueError):
 
 
 _IMAGE_TYPES = {"mediaSingle", "mediaGroup", "media", "mediaInline"}
+_IMAGES: ContextVar[dict[str, str] | None] = ContextVar("adf_images", default=None)
 _TRANSPARENT = {"panel", "expand", "nestedExpand", "doc", "listItem", "tableCell", "tableHeader"}
 
 
-def adf_to_md(doc: dict | None) -> str:
+def _media_name(node: dict) -> str:
+    return _attr_text(node, "alt", "id")
+
+
+def media_names(doc: dict | None) -> list[str]:
+    """Names (`attrs.alt`, else `attrs.id`) of the named attachment media (`attrs.type == "file"`), in order."""
+    names: list[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if node.get("type") in ("media", "mediaInline") and (node.get("attrs") or {}).get("type") == "file":
+                if name := _media_name(node):
+                    names.append(name)
+            walk(node.get("content"))
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    walk(doc)
+    return names
+
+
+def _image(node: dict) -> str:
+    images = _IMAGES.get()
+    name = _media_name(node)
+    if images and name in images:
+        return f"![{name}]({images[name]})"
+    return "[image]"
+
+
+def _media_group(node: dict) -> str:
+    if _IMAGES.get():
+        media = [c for c in _children(node) if c.get("type") in ("media", "mediaInline")]
+        if media:
+            return "\n\n".join(_image(m) for m in media)
+    return "[image]"
+
+
+def adf_to_md(doc: dict | None, images: dict[str, str] | None = None) -> str:
     """Render an ADF document as markdown ending in one newline; `""` for None or empty.
 
+    A media node whose name is a key of `images` renders as `![name](href)`, any other as `[image]`.
     Raises AdfError when the converter itself fails (for example a document nested too deep).
     """
     if not isinstance(doc, dict):
         return ""
+    token = _IMAGES.set(images)
     try:
         out = _blocks(doc.get("content")).strip("\n")
     except Exception as exc:  # never a silent "(no description)": the caller fails the page instead
         raise AdfError(f"{type(exc).__name__}: {exc}") from exc
+    finally:
+        _IMAGES.reset(token)
     return f"{out}\n" if out else ""
 
 
@@ -65,8 +109,10 @@ def _block(node: dict) -> str:
     renderer = _BLOCK_RENDERERS.get(kind)
     if renderer:
         return renderer(node)
+    if kind in ("mediaSingle", "mediaGroup"):
+        return _media_group(node)
     if kind in _IMAGE_TYPES:
-        return "[image]"
+        return _image(node)
     if kind in _TRANSPARENT:
         return _blocks(node.get("content"))
     if kind in _INLINE_RENDERERS:
@@ -152,7 +198,7 @@ def _inline_node(node: dict) -> str:
     if renderer:
         return renderer(node)
     if kind in _IMAGE_TYPES:
-        return "[image]"
+        return _image(node)
     return _unknown(node)
 
 

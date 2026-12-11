@@ -7,7 +7,7 @@ relative links, git. Claude owns the wiki and edits it; the user reads, reviews 
 
 1. **Raw sources** (`raw/`): immutable snapshots of ingested notes, with their attachments. Read-only: never edit,
    rename or delete anything under `raw/`. It is outside the OKF bundle, so it has no indexes or frontmatter.
-2. **Wiki** (`concepts/`, `projects/`, `initiatives/`, `milestones/`, `areas/`, `people/`, `decisions/`, `sources/`): the pages Claude writes and
+2. **Wiki** (`concepts/`, `projects/`, `initiatives/`, `milestones/`, `areas/`, `people/`, `designs/`, `decisions/`, `sources/`): the pages Claude writes and
    maintains.
 3. **Schema** (this section of `CLAUDE.md`): the rules below. Settings live in `.okf/brain.yaml`, type rules in
    `.okf/types.yaml`, the source ledger in `.okf/sources.json`.
@@ -18,14 +18,15 @@ relative links, git. Claude owns the wiki and edits it; the user reads, reviews 
 | --- | --- | --- |
 | `concept` | `concepts/` | One idea per file. Definition first, then detail, examples, related concepts. |
 | `project` | `projects/` | Has a goal and an end. Goal, Status (with date), Timeline, People, Decisions, Open questions. |
-| `initiative` | `initiatives/` | A Jira initiative the team contributes to. Frame (North Star, Problem, Outcomes, Success Metrics, Context, Use Cases), managed Status and Value milestones, then Timeline, People, Decisions, Open questions. |
+| `initiative` | `initiatives/` | A Jira initiative the team contributes to. Frame (North Star, Problem, Outcomes, Success Metrics, Context, Use Cases), managed Status, Value milestones and Designs, then Timeline, People, Decisions, Open questions. |
 | `milestone` | `milestones/` | A Jira value milestone. Frame (Problem, Outcomes, Use Cases, Success Metrics), managed Status, Contributions and Design work, then Timeline, People, Decisions, Open questions. |
 | `area` | `areas/` | Ongoing responsibility, no end. Scope, Projects, People. |
 | `person` | `people/` | Role, Team, Works on, Decisions. Optional `## Personal` and `## Performance` sections. |
-| `decision` | `decisions/` | ADR style. Decision, Date, Context, Alternatives considered, Consequences, linked project or area. |
+| `design` | `designs/` | An architecture design (AD/HLD) of a tracked milestone or initiative, from a Confluence page or a Jira HLD description. Summary, Changes (newest first), managed Source, Related designs and Extracted, then Decisions, Open questions. |
+| `decision` | `decisions/` | ADR style. Decision, Date, Context, Alternatives considered, Consequences, linked project or area, and its design under `## Design` when extracted from one. Optional `superseded` (date) and `superseded_by` frontmatter for a decision a later design version reversed or dropped. |
 | `source` | `sources/` | One summary per ingested source, at `sources/<YYYY-MM-DD>-<slug>.md` (path assigned by `snapshot`, printed by `next`): Origin, Summary, Key takeaways, Pages updated, Citations. |
 
-Only `track` creates initiative and milestone pages (they need a `jira` key to refresh); ingest may add to their Timeline, People, Decisions and Open questions.
+Only `track` creates initiative, milestone and design pages (they need a `jira` key or a design source to refresh); ingest may add to their Timeline, People, Decisions and Open questions (on a design: Decisions and Open questions only), never to a design's Summary or Changes.
 
 Meetings, 1:1s and training notes are sources, not wiki pages. Their content flows into the pages above.
 

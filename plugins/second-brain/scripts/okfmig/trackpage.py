@@ -1,7 +1,7 @@
 """Pure text helpers for Jira-tracked initiative and milestone pages: managed blocks and rendering."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -10,13 +10,15 @@ from okfmig.jira import ChildRef, Issue
 
 INITIATIVE_FRAME = ("North Star", "Problem", "Outcomes", "Success Metrics", "Context", "Use Cases")
 MILESTONE_FRAME = ("Problem", "Outcomes", "Use Cases", "Success Metrics")
+DESIGN_FRAME = ("Summary", "Changes")
 NOTES = ("Timeline", "People", "Decisions", "Open questions")
 MANAGED = {
-    "initiative": (("Status", "status"), ("Value milestones", "value-milestones")),
+    "initiative": (("Status", "status"), ("Value milestones", "value-milestones"), ("Designs", "designs")),
     "milestone": (("Status", "status"), ("Contributions", "contributions"), ("Design work", "design-work")),
+    "design": (("Source", "source"), ("Related designs", "related"), ("Extracted", "extracted")),
 }
 
-_FRAMES = {"initiative": INITIATIVE_FRAME, "milestone": MILESTONE_FRAME}
+_FRAMES = {"initiative": INITIATIVE_FRAME, "milestone": MILESTONE_FRAME, "design": DESIGN_FRAME}
 _HEADING = re.compile(r"^(#{1,2}) +(.+?)[ \t]*$", re.MULTILINE)
 _ALIAS = re.compile(r"^(?:[A-Z]{1,5}-)?M\d+(?:\.\d+)*")
 _PROJECT_PREFIX = "R&D - "
@@ -194,13 +196,31 @@ def render_contributions(
     return _as_of(text, today)
 
 
-def render_design_work(kids: list[tuple[ChildRef, Issue]], settings: BrainSettings) -> str:
+def render_design_work(
+    kids: list[tuple[ChildRef, Issue]],
+    settings: BrainSettings,
+    designs: dict[str, list[tuple[str, str]]] | None = None,
+    attached: Sequence[tuple[str, str]] = (),
+) -> str:
     base = settings.tracking_jira_base_url
-    lines = [
-        f"- {_link(ref.key, base)} {safe(issue.issuetype)}: {safe(ref.summary)}, {safe(ref.status)}"
-        for ref, issue in kids
-        if issue.issuetype != "Epic"
-    ]
+    designs = designs or {}
+    lines = []
+    for ref, issue in kids:
+        if issue.issuetype == "Epic":
+            continue
+        line = f"- {_link(ref.key, base)} {safe(issue.issuetype)}: {safe(ref.summary)}, {safe(ref.status)}"
+        for _title, href in designs.get(ref.key, ()):
+            line += f" \u2192 [design]({href})"
+        lines.append(line)
+    lines += [f"- Design (attached): [{_link_text(safe(t))}]({h})" for t, h in attached]
+    return "\n".join(lines) + "\n" if lines else "None.\n"
+
+
+def render_initiative_designs(designs: list[tuple[str, str, list[tuple[str, str]]]]) -> str:
+    lines = []
+    for title, href, parts in designs:
+        lines.append(f"- [{_link_text(safe(title))}]({href})")
+        lines += [f"  - [{_link_text(safe(t))}]({h})" for t, h in parts]
     return "\n".join(lines) + "\n" if lines else "None.\n"
 
 

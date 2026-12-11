@@ -9,6 +9,8 @@ from pathlib import Path
 from okfmig import gitutil
 from okfmig.brain import init_brain, load_settings, outer_vault
 from okfmig.brainvalidate import validate_brain
+from okfmig.confluence import ConfluenceFetcher, KodaConfluence
+from okfmig.designtrack import mark_design_framed, mark_extracted, relate, resolve_design
 from okfmig.ingest import BatchError, complete_batch, similar_pages
 from okfmig.jira import Fetcher, KodaFetcher
 from okfmig.snapshot import load_batches, load_ledger, take_snapshot
@@ -23,9 +25,10 @@ from okfmig.tasks import (
     today_buckets,
     transition,
 )
-from okfmig.tracking import TrackError, TrackOptions, mark_framed, track
+from okfmig.tracking import TrackError, TrackOptions, TrackResult, mark_framed, track
 
 FETCHER_FACTORY: Callable[[], Fetcher] = KodaFetcher
+CONFLUENCE_FACTORY: Callable[[], ConfluenceFetcher] = KodaConfluence
 
 COMMANDS = {
     "init": "Create or update the brain layout, settings, type rules and schema",
@@ -37,8 +40,10 @@ COMMANDS = {
     "today": "Show tasks that are overdue, due today, waiting, stale or new",
     "task": "Mark a task done, defer, delegate or drop it",
     "task-similar": "List active tasks close to a text",
-    "track": "Create or refresh Jira-tracked initiative and milestone pages",
-    "track-framed": "Mark a tracked page's frame as written for its current Jira description",
+    "track": "Create or refresh Jira-tracked initiative, milestone and design pages",
+    "track-relate": "Relate designs: part of, related, or remove a relation",
+    "track-extracted": "Record that decisions and concepts were extracted from a design's latest snapshot",
+    "track-framed": "Mark a tracked page's frame, or a design's summary and change log, as written",
 }
 
 
@@ -67,8 +72,10 @@ def _build_parser() -> argparse.ArgumentParser:
         "--until", type=date.fromisoformat, default=None, help="new due date, YYYY-MM-DD (defer only)"
     )
     parsers["task-similar"].add_argument("text", help="text of the task you are about to add")
-    parsers["track"].add_argument("ref", nargs="?", help="Jira key, URL, or tracked page title or alias")
-    parsers["track"].add_argument("--alias", help="alias to record on the tracked page (needs a ref)")
+    parsers["track"].add_argument(
+        "ref", nargs="?", help="Jira key, URL, tracked page title or alias, or design page (title, alias, page id)"
+    )
+    parsers["track"].add_argument("--alias", help="alias to record on the tracked or design page (needs a ref)")
     parsers["track"].add_argument("--all-milestones", action="store_true", help="include milestones of other teams")
     parsers["track"].add_argument(
         "--adopt", action="append", default=[], metavar="KEY=PAGE", help="adopt an existing project page for KEY"
@@ -76,8 +83,21 @@ def _build_parser() -> argparse.ArgumentParser:
     parsers["track"].add_argument(
         "--no-adopt", action="append", default=[], metavar="KEY", help="create a new page for KEY, adopting nothing"
     )
-    parsers["track-framed"].add_argument("ref", help="Jira key, URL, or tracked page title or alias")
-    for name in ("snapshot", "done", "today", "task", "track"):
+    parsers["track"].add_argument("--design", metavar="URL", help="attach this Confluence page as a design of the ref")
+    parsers["track"].add_argument("--no-design", metavar="DESIGN", help="detach this attached design from the ref")
+    parsers["track"].add_argument(
+        "--extract", action="store_true", help="print the design's latest snapshot to extract from; fetch nothing"
+    )
+    parsers["track-extracted"].add_argument("ref", help="design page (title, alias, page id, HLD key)")
+    parsers["track-extracted"].add_argument("pages", nargs="+", help="brain-relative pages extracted from the design")
+    parsers["track-framed"].add_argument("ref", help="Jira key, URL, tracked page title or alias, or design page")
+    parsers["track-relate"].add_argument("ref", help="design page (title, alias, page id, HLD key)")
+    how = parsers["track-relate"].add_mutually_exclusive_group(required=True)
+    how.add_argument("--part-of", metavar="DESIGN", help="this design details a part of DESIGN")
+    how.add_argument("--related", metavar="DESIGN", help="this design is related to DESIGN")
+    how.add_argument("--unrelate", metavar="DESIGN", help="remove any relation to DESIGN")
+    parsers["track-relate"].add_argument("--inferred", action="store_true", help="mark the relation as inferred")
+    for name in ("snapshot", "done", "today", "task", "track", "track-extracted"):
         parsers[name].add_argument(
             "--today", type=date.fromisoformat, default=None, help="as-of date, YYYY-MM-DD (default: today)"
         )
@@ -232,6 +252,25 @@ def _task_similar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_track(result: TrackResult) -> None:
+    """Every outcome line of a track run, in a fixed order, before the counts."""
+    for line in result.lines:
+        print(line)
+    prefixed = [
+        ("status", [c.replace(": ", " ", 1) for c in result.status_changes]),
+        ("truncated", [f"{k} has more than 200 children; showing the first 200" for k in result.truncated]),
+        ("needs framing", result.needs_framing),
+        ("needs summary", result.needs_summary),
+        ("needs change entry", result.needs_change),
+        ("skipped", result.skipped),
+        ("images missing", result.images_missing),
+        ("failed", result.failed),
+    ]
+    for prefix, entries in prefixed:
+        for entry in entries:
+            print(f"{prefix}: {entry}")
+
+
 def _track(args: argparse.Namespace) -> int:
     adopt: dict[str, str] = {}
     for item in args.adopt:
@@ -239,11 +278,20 @@ def _track(args: argparse.Namespace) -> int:
         if not sep or not key or not page:
             raise _Exit(2, f"error: --adopt needs KEY=PAGE, got {item!r}")
         adopt[key] = page
-    options = TrackOptions(args.alias, args.all_milestones, adopt, frozenset(args.no_adopt))
+    options = TrackOptions(
+        alias=args.alias,
+        all_milestones=args.all_milestones,
+        adopt=adopt,
+        no_adopt=frozenset(args.no_adopt),
+        design=args.design,
+        no_design=args.no_design,
+        extract=args.extract,
+    )
     now = None if args.today else datetime.now(UTC)
     try:  # unreadable settings, page or task store: a refusal (exit 1), not a usage error
         settings = load_settings(args.brain)
-        result = track(args.brain, args.ref, FETCHER_FACTORY(), settings, _today(args), options, now=now)
+        fetcher, confluence = FETCHER_FACTORY(), CONFLUENCE_FACTORY()
+        result = track(args.brain, args.ref, fetcher, settings, _today(args), options, now=now, confluence=confluence)
     except (TrackError, ValueError) as exc:
         raise _Exit(1, f"refused: {exc}") from exc
     for warning in result.warnings:
@@ -254,16 +302,7 @@ def _track(args: argparse.Namespace) -> int:
             for path, title, score in candidate.hits:
                 print(f"  {score:.2f}  {path}  {title}")
         return 1
-    for line in result.lines:
-        print(line)
-    for change in result.status_changes:
-        print("status: " + change.replace(": ", " ", 1))
-    for key in result.truncated:
-        print(f"truncated: {key} has more than 200 children; showing the first 200")
-    for path in result.needs_framing:
-        print(f"needs framing: {path}")
-    for entry in result.failed:
-        print(f"failed: {entry}")
+    _print_track(result)
     counts = {word: sum(line.startswith(f"{word} ") for line in result.lines) for word in _COUNTED}
     counts["failed"] = len(result.failed)
     print(", ".join(f"{n} {word}" for word, n in counts.items()))
@@ -275,10 +314,33 @@ _COUNTED = ("created", "updated", "refreshed", "adopted", "unchanged")
 
 def _track_framed(args: argparse.Namespace) -> int:
     try:
-        path = mark_framed(args.brain, args.ref)
+        design = resolve_design(args.brain, args.ref)
+        path = mark_design_framed(args.brain, design.path) if design else mark_framed(args.brain, args.ref)
     except TrackError as exc:
         raise _Exit(1, f"refused: {exc}") from exc
     print(f"framed {path}")
+    return 0
+
+
+def _track_extracted(args: argparse.Namespace) -> int:
+    try:
+        path = mark_extracted(args.brain, args.ref, args.pages, _today(args))
+    except (TrackError, ValueError) as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    print(f"extracted {path}")
+    return 0
+
+
+def _track_relate(args: argparse.Namespace) -> int:
+    how, other = next(
+        (h, v) for h, v in (("part_of", args.part_of), ("related", args.related), ("unrelate", args.unrelate)) if v
+    )
+    try:
+        changed = relate(args.brain, args.ref, other, how, args.inferred)
+    except (TrackError, ValueError) as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    for path in changed:
+        print(f"related {path}")
     return 0
 
 
@@ -293,7 +355,9 @@ HANDLERS = {
     "task": _task,
     "task-similar": _task_similar,
     "track": _track,
+    "track-extracted": _track_extracted,
     "track-framed": _track_framed,
+    "track-relate": _track_relate,
 }
 
 

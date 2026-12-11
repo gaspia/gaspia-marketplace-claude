@@ -58,7 +58,7 @@ def test_children_filters_by_type():
 def test_children_without_type():
     fake = FakeFetcher(FIX)
     refs, _ = children(fake, "ABC-10")
-    assert len(refs) == 4
+    assert len(refs) == 8
     assert fake.calls == ["search parent = ABC-10"]
 
 
@@ -108,3 +108,79 @@ def test_koda_fetcher_command(monkeypatch):
     base = ["koda", "tool", "jira", "workitem"]
     assert seen[0] == [*base, "view", "ABC-1", "--fields", VIEW_FIELDS, "--json"]
     assert seen[1] == [*base, "search", "parent = ABC-1", "--limit", "200", "--json"]
+
+
+def test_deliverable_first_url_trimmed():
+    raw_issue = {"key": "HLD-31", "fields": {"customfield_15827": "See https://example.atlassian.net/wiki/x/1)."}}
+    assert parse_issue(raw_issue).deliverable == "https://example.atlassian.net/wiki/x/1"
+
+
+def test_deliverable_in_adf_value():
+    value = {
+        "type": "doc",
+        "content": [
+            {
+                "type": "paragraph",
+                "content": [
+                    {"type": "inlineCard", "attrs": {"url": "https://example.atlassian.net/wiki/spaces/A/pages/7/T"}}
+                ],
+            }
+        ],
+    }
+    assert parse_issue({"key": "X-1", "fields": {"customfield_15827": value}}).deliverable.endswith("/pages/7/T")
+
+
+def test_deliverable_absent_is_none():
+    assert parse_issue({"key": "X-1", "fields": {}}).deliverable is None
+    assert jira.first_url("no link here") is None
+
+
+def test_first_url_keeps_balanced_paren():
+    assert jira.first_url("https://x.test/a_(b)") == "https://x.test/a_(b)"
+    assert jira.first_url("(https://x.test/a;)") == "https://x.test/a"
+
+
+def test_view_fields_include_deliverable():
+    assert VIEW_FIELDS.split(",")[-1] == "customfield_15827"
+
+
+def test_fake_download_attachments(tmp_path):
+    fake = FakeFetcher(FIX)
+    fake.download_attachments("HLD-33", tmp_path)
+    assert (tmp_path / "flow.png").read_bytes().startswith(b"\x89PNG")
+    empty = tmp_path / "none"
+    empty.mkdir()
+    fake.download_attachments("HLD-31", empty)
+    assert list(empty.iterdir()) == []
+    with pytest.raises(JiraError, match="boom"):
+        FakeFetcher(FIX, fail={"HLD-33"}).download_attachments("HLD-33", tmp_path)
+
+
+def test_koda_download_attachments_command(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_run(cmd, **kwargs):
+        seen["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, stdout="not json", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    KodaFetcher().download_attachments("HLD-33", tmp_path)
+    assert seen["cmd"] == [
+        "koda",
+        "tool",
+        "jira",
+        "workitem",
+        "attachment",
+        "download",
+        "HLD-33",
+        "--out",
+        str(tmp_path),
+    ]
+
+
+def test_koda_download_attachments_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="nope\n")
+    )
+    with pytest.raises(JiraError, match="nope"):
+        KodaFetcher().download_attachments("HLD-33", tmp_path)

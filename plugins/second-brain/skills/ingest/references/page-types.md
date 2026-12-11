@@ -110,9 +110,13 @@ Product manager for the Quota Service handover [1].
 - [Quota Service](../projects/quota-service.md) [1]
 ```
 
+### design
+
+Created only by `track`, never by ingest. Sections in order: `## Summary`, `## Changes`, managed `## Source`, managed `## Related designs` (only when non-empty), managed `## Extracted` (only once extracted), then notes `## Decisions` and `## Open questions`, then `# Citations`. Ingest may add cited content to `## Decisions` and `## Open questions` only, never to Summary, Changes or the managed blocks.
+
 ### decision
 
-Sections: `## Decision`, `## Date`, `## Context`, `## Alternatives considered`, `## Consequences`, and a link to its project or area (under `## Project` or `## Area`). Only for decisions a source states as made; a proposal or question goes on the project page under Open questions.
+Sections: `## Decision`, `## Date`, `## Context`, `## Alternatives considered`, `## Consequences`, and a link to its project or area (under `## Project` or `## Area`). Only for decisions a source states as made; a proposal or question goes on the project page under Open questions. A decision may carry optional `superseded: <date>` and `superseded_by: <page>` frontmatter; then the first line under `## Decision` reads `Superseded on <date> by [<new>](...), per [<design>](...) v<N>.` or `Dropped from [<design>](...) v<N> on <date>.`. It may also link its design under `## Design`. `status` keeps meaning `inferred` only.
 
 ### source
 

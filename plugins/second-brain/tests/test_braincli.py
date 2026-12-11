@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from confluencefake import FakeConfluence
 from jirafake import FakeFetcher
 from okfmig import braincli
 from okfmig.braincli import main
@@ -472,6 +473,7 @@ def tbrain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     settings.write_text(settings.read_text(encoding="utf-8").replace("teams: []", "teams: [Team X]"), encoding="utf-8")
     fix = shutil.copytree(FIX, tmp_path / "fixtures")
     monkeypatch.setattr(braincli, "FETCHER_FACTORY", lambda: FakeFetcher(fix))
+    monkeypatch.setattr(braincli, "CONFLUENCE_FACTORY", FakeConfluence)
     return brain
 
 
@@ -485,7 +487,7 @@ def test_cli_track_creates(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert f"created {TRACK_INI}" in out
     assert f"needs framing: {TRACK_INI}" in out
     assert out[-1].endswith(" failed")
-    assert out[-1] == "2 created, 0 updated, 0 refreshed, 0 adopted, 0 unchanged, 0 failed"
+    assert out[-1] == "5 created, 0 updated, 0 refreshed, 0 adopted, 0 unchanged, 0 failed"  # 3 designs
 
 
 def test_cli_track_adopt_prompt_exit_1(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -570,7 +572,7 @@ def test_cli_track_dates_only_is_refreshed(tbrain: Path, capsys: pytest.CaptureF
     assert main(["track", str(tbrain), "ABC-10", "--today", "2026-11-21"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert f"refreshed {TRACK_MS}" in out and f"refreshed {TRACK_INI}" in out
-    assert out[-1] == "0 created, 0 updated, 2 refreshed, 0 adopted, 0 unchanged, 0 failed"
+    assert out[-1] == "0 created, 0 updated, 5 refreshed, 0 adopted, 0 unchanged, 0 failed"  # 3 designs
 
 
 def test_cli_track_bad_settings_refused_exit_1(tbrain: Path, capsys: pytest.CaptureFixture[str]) -> None:

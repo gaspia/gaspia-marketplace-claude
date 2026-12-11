@@ -14,6 +14,7 @@ from okfmig.trackpage import (
     jira_url,
     render_contributions,
     render_design_work,
+    render_initiative_designs,
     render_status,
     render_vm_table,
     replace_block,
@@ -83,11 +84,23 @@ def test_render_contributions_groups() -> None:
 
 def test_render_design_work() -> None:
     out = render_design_work(kids(), replace(BrainSettings(), tracking_jira_base_url=BASE + "/"))
-    assert out == "- [DES-3](https://example.atlassian.net/browse/DES-3) HLD: HLD: status roll-up design, Done\n"
+    assert out == (
+        "- [DES-3](https://example.atlassian.net/browse/DES-3) HLD: HLD: status roll-up design, Done\n"
+        "- [HLD-31](https://example.atlassian.net/browse/HLD-31) HLD: Status rollup storage, In Review\n"
+        "- [HLD-32](https://example.atlassian.net/browse/HLD-32) HLD: Rollup storage options, In Review\n"
+        "- [HLD-33](https://example.atlassian.net/browse/HLD-33) HLD: Milestone flow diagram, In Review\n"
+        "- [HLD-34](https://example.atlassian.net/browse/HLD-34) HLD: Notification fan-out, To Do\n"
+    )
 
 
 def test_render_without_jira_base_url_writes_plain_keys() -> None:
-    assert render_design_work(kids(), BrainSettings()) == "- DES-3 HLD: HLD: status roll-up design, Done\n"
+    assert render_design_work(kids(), BrainSettings()) == (
+        "- DES-3 HLD: HLD: status roll-up design, Done\n"
+        "- HLD-31 HLD: Status rollup storage, In Review\n"
+        "- HLD-32 HLD: Rollup storage options, In Review\n"
+        "- HLD-33 HLD: Milestone flow diagram, In Review\n"
+        "- HLD-34 HLD: Notification fan-out, To Do\n"
+    )
     assert "- ABC-20 Build the status roll-up," in render_contributions(kids(), BrainSettings(), "ABC", DAY)
     assert jira_url("ABC-1", "") is None
     assert jira_url("ABC-1", BASE + "/") == "https://example.atlassian.net/browse/ABC-1"
@@ -160,3 +173,33 @@ def test_alias_code_and_status() -> None:
     assert render_status("Done", "2026-01-02", date(2026, 11, 20), "raw/s.md", None) == (
         "Done, first seen 2026-01-02 (as of 2026-11-20, [Jira](raw/s.md)). Assignee: none.\n"
     )
+
+
+def test_design_blocks_insert_after_changes() -> None:
+    body = "## Summary\n\nText.\n\n## Changes\n\n- 2026-12-09: first seen, v3.\n\n## Decisions\n\nD.\n"
+    out = replace_block(body, "design", "Source", "source", "S.\n")
+    assert out.index("## Source") > out.index("- 2026-12-09") and out.index("## Source") < out.index("## Decisions")
+
+
+def test_initiative_gets_designs_block_after_value_milestones() -> None:
+    body = skeleton("initiative", date(2026, 12, 9))
+    assert body.index("okf-track:designs") > body.index("okf-track:value-milestones")
+
+
+def test_design_work_links_designs() -> None:
+    out = render_design_work(
+        kids(),
+        BrainSettings(),
+        {"HLD-31": [("Status Rollup AD", "../designs/status-rollup-ad.md")]},
+        [("Extra AD", "../designs/extra-ad.md")],
+    )
+    assert "HLD-31 HLD: " in out and "\u2192 [design](../designs/status-rollup-ad.md)" in out
+    assert out.rstrip().endswith("- Design (attached): [Extra AD](../designs/extra-ad.md)")
+
+
+def test_render_initiative_designs() -> None:
+    assert render_initiative_designs([]) == "None.\n"
+    out = render_initiative_designs(
+        [("A", "../designs/a.md", [("A1", "../designs/a1.md")]), ("B", "../designs/b.md", [])]
+    )
+    assert out == "- [A](../designs/a.md)\n  - [A1](../designs/a1.md)\n- [B](../designs/b.md)\n"

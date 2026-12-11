@@ -1,0 +1,40 @@
+{
+  "key": "HLD-34",
+  "fields": {
+    "summary": "Notification fan-out",
+    "issuetype": {
+      "name": "HLD"
+    },
+    "status": {
+      "name": "To Do",
+      "statusCategory": {
+        "key": "new",
+        "name": "new"
+      }
+    },
+    "project": {
+      "key": "HLD",
+      "name": "Design Docs"
+    },
+    "assignee": {
+      "displayName": "Ana Silva"
+    },
+    "duedate": null,
+    "updated": "2026-05-04T10:15:00.000+0000",
+    "description": null,
+    "customfield_15370": null,
+    "customfield_15827": "https://docs.google.com/document/d/xyz789/edit",
+    "parent": {
+      "key": "ABC-10",
+      "fields": {
+        "summary": "XY-M1.2.1: Example Milestone",
+        "issuetype": {
+          "name": "Value Milestone"
+        },
+        "status": {
+          "name": "Solution Design"
+        }
+      }
+    }
+  }
+}

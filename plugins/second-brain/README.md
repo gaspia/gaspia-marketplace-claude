@@ -69,7 +69,7 @@ Due today (1)
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on your `PATH`. The plugin's script runs through it.
 - git. The brain must be a git repo (or a folder inside one).
 - Optional: [Obsidian](https://obsidian.md). Open the brain folder as a vault to get a graph view, backlinks and click-through browsing. Without it the brain reads fine in any editor or on GitHub.
-- Optional, for `/second-brain:brain-track` only: the `koda` CLI signed in to Jira.
+- Optional, for `/second-brain:brain-track` only: the `koda` CLI signed in to Jira (and Confluence, for designs).
 
 ## Quick start
 
@@ -110,7 +110,7 @@ That's it. From here on, the [typical week](#a-typical-week) is all you need.
 - **Each morning**, run `/second-brain:brain-today`: overdue, due today, waiting on others, stale and new tasks.
 - **When you finish, postpone or hand off something**, close it with `/second-brain:brain-task` (`done`, `defer --until`, `delegate --to`, `drop`).
 - **When a term keeps coming up**, run `/second-brain:new-concept <name>`. Claude gathers what the brain already knows, searches further only if needed, and links the concept from the pages that mention it.
-- **If you follow Jira initiatives**, run `/second-brain:brain-track` now and then to refresh their pages.
+- **If you follow Jira initiatives**, run `/second-brain:brain-track` now and then to refresh their pages and see what changed in their [designs](#tracking-designs).
 
 ## Commands
 
@@ -122,8 +122,39 @@ That's it. From here on, the [typical week](#a-typical-week) is all you need.
 | `/second-brain:brain-today` | Starting your day: what's overdue, due, waiting, stale or new. | `/second-brain:brain-today` |
 | `/second-brain:brain-task` | Closing, postponing, handing off or dropping one task. Takes the task id, or its text. | `/second-brain:brain-task defer 3f9a1c2e --until 2026-12-12` |
 | `/second-brain:new-concept` | A term deserves its own page, or an existing concept needs more sources. | `/second-brain:new-concept Retry Budget` |
-| `/second-brain:brain-track` | Following a Jira initiative or value milestone. With no argument, refreshes everything tracked. | `/second-brain:brain-track ABC-1 --alias checkout` |
+| `/second-brain:brain-track` | Following a Jira initiative or value milestone and its architecture designs. With no argument, refreshes everything tracked. | `/second-brain:brain-track ABC-1 --alias checkout` |
 | *(no command)* `okf-migrate` | You have an existing Obsidian vault you want to use as a brain, or `validate` reports pages that aren't in the brain's format. Ask Claude: "migrate my vault to OKF". | "migrate ~/vault to OKF" |
+
+## Tracking designs
+
+A value milestone's cross-team "how" usually lives in an architecture design (AD), linked from the milestone's `HLD` Jira items. `/second-brain:brain-track` follows those designs along with the milestone, so you can see how a design changes without re-reading it.
+
+- **What gets tracked.** For each open `HLD` child of a tracked milestone: the Confluence page in its "Link to deliverable" field, or else the Confluence pages its description links, or else the description itself. Each design gets one page in `designs/`, linked both ways with its milestones. A design on a Google Doc or another site is reported as `skipped:` and not fetched (not supported yet).
+- **What a design page shows.** A cited `## Summary` of the current design (with its main architecture diagram), a `## Changes` log (newest first: date, versions, what changed in the design), the Confluence version and last-modified date, related designs, and the pages extracted from it. Every version is kept as an untouched copy under `raw/`, with its images, so you can open any version and its diagrams later.
+- **Refreshing.** `/second-brain:brain-track` (everything) or `/second-brain:brain-track ABC-12` (one milestone and its designs) notices a changed design, keeps the new copy and has Claude write the change entry, for example:
+
+  ```markdown
+  - 2026-12-09, v14 → v17: switched from polling to events for dependency updates;
+    added Asset Catalog (team Apollo) to impacted assets. [3]
+  ```
+
+Flags, with synthetic examples:
+
+| Flag | What it does | Example |
+| --- | --- | --- |
+| `--design URL` | Attach a Confluence page that Jira does not link as a design of a milestone or an initiative. Remembered on later refreshes. | `/second-brain:brain-track ABC-12 --design https://example.atlassian.net/wiki/spaces/ARCH/pages/1000001` |
+| `--no-design DESIGN` | Detach an attached design from that milestone or initiative (a design linked through an HLD is changed in Jira instead). The page stays. | `/second-brain:brain-track ABC-12 --no-design release-dashboard-ad` |
+| `--part-of DESIGN` | This design details a part of a more general one. | `/second-brain:brain-track release-dashboard-ui-ad --part-of release-management-ad` |
+| `--related DESIGN` | The two designs are related. | `/second-brain:brain-track release-dashboard-ad --related audit-log-ad` |
+| `--unrelate DESIGN` | Remove a wrong relation, inferred or not. | `/second-brain:brain-track release-dashboard-ad --unrelate audit-log-ad` |
+| `--extract` | Extract the design's decisions and concepts into `decisions/` and `concepts/` (see below). | `/second-brain:brain-track release-dashboard-ad --extract` |
+| `--alias NAME` | Give the design a short name to refer to it by. | `/second-brain:brain-track 1000001 --alias dashboard-ad` |
+
+A design can be referred to by its title, file name, alias, Confluence page id or URL, or its HLD key. Claude also links designs it finds related in their content (marked `(inferred)`); a relation you set or remove is never changed by Claude again.
+
+**Images (one-time sign-in).** Diagrams are usually Confluence attachments. If the run reports `images missing: ... (missing Confluence attachment permission)`, run `koda tool atlassian auth login` once, then `/second-brain:brain-track` again: the next refresh downloads them (its change entry reads `images now available, no change to the design`).
+
+**Extraction, only when you ask.** `/second-brain:brain-track <design> --extract` has Claude read the latest version, find the decisions the design states as made and the concepts it relies on, check them for duplicates and show you a review (per `review.mode`) before writing any page. Each page cites the design version and the design page lists it under `## Extracted`. Run it again after the design changes: Claude works from what changed, updates the pages and marks a reversed or dropped decision as superseded instead of deleting it. Extraction never creates tasks.
 
 ## Settings
 
@@ -168,6 +199,8 @@ The brain's `CLAUDE.md` holds the page rules Claude follows. You can add your ow
 
 **`/second-brain:brain-track` fails with an authentication error.** Run `koda tool atlassian auth status` and sign in.
 
+**`images missing:` after `/second-brain:brain-track`.** The design's diagrams could not be downloaded, usually for lack of the Confluence attachment permission. Run `koda tool atlassian auth login` once and refresh again.
+
 ## For contributors
 
 The commands are thin wrappers: each one runs `scripts/okf_brain.py` (or a skill) and shows its output. Tests: `cd plugins/second-brain && uv run pytest`. `tests/test_docs.py` fails when a command or a `brain.yaml` setting is missing from this README.
@@ -191,3 +224,5 @@ The commands are thin wrappers: each one runs `scripts/okf_brain.py` (or a skill
 ### Tracking
 
 `track` adds Jira-tracked `initiative` and `milestone` pages (folders `initiatives/` and `milestones/`). `okf_brain.py track <brain> [<KEY | alias>] [--alias NAME] [--all-milestones]` reads Jira through `koda tool jira`, writes immutable snapshots under `raw/jira/<KEY>/`, and keeps managed blocks (status, value milestones, contributions, design work) between `okf-track` markers; with no reference it refreshes everything tracked. Milestone pages are created for value milestones where a team in `tracking.teams` has an open epic, or for all with `--all-milestones`. Set `tracking.jira_base_url` to link Jira keys and record `jira_url` on each page; while it is empty, keys are written as plain text. Existing `project` pages for the same initiative or milestone can be adopted instead of duplicated (`--adopt KEY=PAGE`, `--no-adopt KEY`). Claude writes the frame sections (North Star, Problem, Outcomes and so on) as a cited distillation of the Jira description, then `track-framed` records it. `/second-brain:brain-track [<ref>]` runs the whole flow.
+
+Designs add `design` pages (folder `designs/`): `track` finds them through each milestone's `HLD` items (`--design URL` and `--no-design DESIGN` attach and detach one by hand), fetches Confluence pages with `koda tool confluence get` and their images, and writes immutable snapshots under `raw/confluence/<pageId>/` (images under `images/`, content-addressed). It prints `needs summary:` and `needs change entry:` for Claude, who writes the Summary and the change entry and runs `track-framed`; `track-relate <brain> <design> (--part-of D | --related D | --unrelate D) [--inferred]` records relations; `track <brain> <design> --extract` prints `extract:` for Claude, who writes the decision and concept pages and runs `track-extracted <brain> <design> <page>...`.

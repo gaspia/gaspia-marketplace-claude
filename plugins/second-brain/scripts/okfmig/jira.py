@@ -1,13 +1,19 @@
 """Read-only Jira access through the koda CLI."""
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
-VIEW_FIELDS = "summary,issuetype,status,parent,project,assignee,duedate,updated,description,customfield_15370"
+VIEW_FIELDS = (
+    "summary,issuetype,status,parent,project,assignee,duedate,updated,description,customfield_15370,customfield_15827"
+)
 SEARCH_LIMIT = 200
 _TEAM_FIELD = "customfield_15370"
+_DELIVERABLE_FIELD = "customfield_15827"
+_URL = re.compile(r"https?://[^\s\"'<>\\]+")
 _BASE = ["koda", "tool", "jira", "workitem"]
 
 
@@ -30,6 +36,7 @@ class Issue:
     updated: str | None
     duedate: str | None
     raw: dict
+    deliverable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,8 @@ class Fetcher(Protocol):
 
     def search(self, jql: str) -> dict: ...
 
+    def download_attachments(self, key: str, out: Path) -> None: ...
+
 
 class KodaFetcher:
     def view(self, key: str) -> dict:
@@ -53,8 +62,19 @@ class KodaFetcher:
     def search(self, jql: str) -> dict:
         return self._run(["search", jql, "--limit", str(SEARCH_LIMIT), "--json"])
 
+    def download_attachments(self, key: str, out: Path) -> None:
+        self._exec(["attachment", "download", key, "--out", str(out)])
+
+    @classmethod
+    def _run(cls, args: list[str]) -> dict:
+        stdout = cls._exec(args)
+        try:
+            return json.loads(stdout)
+        except json.JSONDecodeError:
+            raise JiraError("invalid JSON from koda") from None
+
     @staticmethod
-    def _run(args: list[str]) -> dict:
+    def _exec(args: list[str]) -> str:
         try:
             result = subprocess.run([*_BASE, *args], check=False, capture_output=True, text=True)
         except FileNotFoundError:
@@ -62,10 +82,30 @@ class KodaFetcher:
         if result.returncode != 0:
             lines = (result.stderr or "").strip().splitlines()
             raise JiraError(lines[0] if lines else f"koda exited with code {result.returncode}")
-        try:
-            return json.loads(result.stdout)
-        except json.JSONDecodeError:
-            raise JiraError("invalid JSON from koda") from None
+        return result.stdout
+
+
+def trim_url(url: str) -> str:
+    """Strip trailing punctuation that is not part of a URL."""
+    while url:
+        if url[-1] in ".,;:!?" or (url[-1] == ")" and url.count(")") > url.count("(")):
+            url = url[:-1]
+        else:
+            break
+    return url
+
+
+def urls_in(text: str) -> list[str]:
+    """All http(s) URLs in text, in order, trimmed of trailing punctuation."""
+    return [u for u in (trim_url(m.group(0)) for m in _URL.finditer(text)) if u]
+
+
+def first_url(text: str) -> str | None:
+    """First http(s) URL in text (or in the JSON form of a non-string value), trimmed of trailing punctuation."""
+    if not isinstance(text, str):
+        text = json.dumps(text)
+    found = urls_in(text)
+    return found[0] if found else None
 
 
 def parse_issue(raw: dict) -> Issue:
@@ -88,6 +128,7 @@ def parse_issue(raw: dict) -> Issue:
         updated=fields.get("updated"),
         duedate=fields.get("duedate"),
         raw=raw,
+        deliverable=first_url(fields.get(_DELIVERABLE_FIELD)) if fields.get(_DELIVERABLE_FIELD) else None,
     )
 
 

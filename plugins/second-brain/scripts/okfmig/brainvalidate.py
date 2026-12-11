@@ -9,12 +9,14 @@ from urllib.parse import unquote
 
 from okfmig import typerules
 from okfmig.brain import RAW, WIKI_FOLDERS, BrainSettings, load_settings
-from okfmig.frontmatter import parse
+from okfmig.designpage import UNLINKED
+from okfmig.designtrack import DESIGNS, DesignPage, design_pages
+from okfmig.frontmatter import is_empty_value, parse
 from okfmig.gitutil import ignored_under
 from okfmig.links import linked_paths
 from okfmig.snapshot import SOURCES, LedgerEntry, load_ledger
 from okfmig.tasks import ACTIVE, Task, collapse_whitespace, load_store
-from okfmig.tracking import TRACKED, tracked_pages
+from okfmig.tracking import TRACKED, _as_list, _target, tracked_pages
 from okfmig.trackpage import frame_headings_present
 from okfmig.validate import Report, validate
 from okfmig.vault import Note, discover
@@ -23,11 +25,14 @@ _HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _RAW = PurePosixPath(RAW)
 _PEOPLE = "people"
+_DECISIONS = "decisions"
+_DESIGN_SOURCES = ("confluence", "jira")
 _PERSON_SECTIONS = {"personal": "Personal", "performance": "Performance"}
 _TASK_ID = re.compile(r"^[0-9a-f]{8}$")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _STATUSES = ("open", "waiting", "done", "dropped")
 _KINDS = {"initiatives": "initiative", "milestones": "milestone"}
+_UNLINKED_LINE = re.compile(re.escape(UNLINKED).replace(re.escape("{day}"), r"\d{4}-\d{2}-\d{2}"))
 _MARKER = re.compile(r"<!-- (/?)okf-track:([A-Za-z0-9_-]+) -->")
 
 
@@ -91,6 +96,18 @@ def _has_heading(body: str, level: int, title: str) -> bool:
     return False
 
 
+def _check_folder_rules(brain: Path, note: Note, data: dict, body: str, report: Report) -> None:
+    folder = note.path.parts[0]
+    if note.path.parent != PurePosixPath(folder) or note.path.name == "index.md":
+        return
+    if folder in TRACKED:
+        _check_tracked(brain, note, data, body, report)
+    elif folder == DESIGNS:
+        _check_design(brain, note, data, body, report)
+    elif folder == _DECISIONS:
+        _check_decision(brain, note, data, report)
+
+
 def _check_page(brain: Path, note: Note, settings: BrainSettings, report: Report) -> None:
     folder = note.path.parts[0]
     parsed = parse(note.text)
@@ -118,8 +135,7 @@ def _check_page(brain: Path, note: Note, settings: BrainSettings, report: Report
     if folder == SOURCES and not any(_in_raw(brain, p) for p in linked_paths(parsed.body, note.path)):
         report.errors.append(f"{note.path}: source summary page links no raw snapshot")
 
-    if folder in TRACKED and note.path.parent == PurePosixPath(folder) and note.path.name != "index.md":
-        _check_tracked(brain, note, data, parsed.body, report)
+    _check_folder_rules(brain, note, data, parsed.body, report)
 
     if folder == _PEOPLE:
         enabled = {"personal": settings.people_personal, "performance": settings.people_performance}
@@ -128,17 +144,102 @@ def _check_page(brain: Path, note: Note, settings: BrainSettings, report: Report
                 report.warnings.append(f"{note.path}: has a ## {title} section while people.{key} is off")
 
 
-def _check_tracked(brain: Path, note: Note, data: dict, body: str, report: Report) -> None:
-    kind = _KINDS[note.path.parts[0]]
-    jira = data.get("jira")
-    if not isinstance(jira, str) or not jira.strip():
-        report.errors.append(f"{note.path}: initiative and milestone pages need a jira key")
+def _check_markers(note: Note, body: str, report: Report) -> None:
     counts: dict[str, list[int]] = {}
     for m in _MARKER.finditer(body):
         counts.setdefault(m.group(2), [0, 0])[1 if m.group(1) else 0] += 1
     for name, (opened, closed) in sorted(counts.items()):
         if opened != closed:
             report.errors.append(f"{note.path}: unpaired okf-track:{name} marker")
+
+
+def _check_design_source(path: str, data: dict, report: Report) -> None:
+    source = data.get("design_source")
+    if source not in _DESIGN_SOURCES:
+        report.errors.append(f"{path}: design_source must be confluence or jira")
+    elif source == "confluence" and is_empty_value(data.get("confluence")):
+        report.errors.append(f"{path}: a confluence design needs a confluence page id")
+    elif source == "jira" and not _as_list(data.get("hld")):
+        report.errors.append(f"{path}: a jira design needs an hld key")
+
+
+def _unlinked(data: dict, body: str) -> bool:
+    """An unlinked design keeps both owner lists, empty, or says so in its Source block."""
+    lists = all(k in data and not _as_list(data.get(k)) for k in ("milestones", "initiatives"))
+    return lists or _UNLINKED_LINE.search(body) is not None
+
+
+def _check_design(brain: Path, note: Note, data: dict, body: str, report: Report) -> None:
+    path = str(note.path)
+    _check_design_source(path, data, report)
+    owners: set[str] = set()
+    for key in ("milestones", "initiatives"):
+        for href in _as_list(data.get(key)):
+            target = _target(path, href)
+            if target is None:
+                continue
+            owners.add(target)
+            if not _brain_file(brain, target):
+                report.errors.append(f"{path}: {key} entry {href} does not resolve")
+    if not owners and not _unlinked(data, body):
+        report.errors.append(f"{path}: a design page needs at least one milestone or initiative")
+    for href in _as_list(data.get("attached")):
+        target = _target(path, href)
+        if target is None or target not in owners or not _brain_file(brain, target):
+            report.errors.append(f"{path}: attached entry {href} is not one of its milestones or initiatives")
+    for key in ("snapshot", "extracted_snapshot"):
+        if key in data and (not isinstance(data[key], str) or not _resource_ok(brain, note.path, data[key])):
+            report.errors.append(f"{path}: {key} {data[key]} is not an existing file under raw/")
+    _check_markers(note, body, report)
+    for heading in frame_headings_present(body, "design"):
+        report.warnings.append(f"{path}: frame section ## {heading} is missing")
+
+
+def _check_decision(brain: Path, note: Note, data: dict, report: Report) -> None:
+    href = data.get("superseded_by")
+    if is_empty_value(href):
+        return
+    target = _target(str(note.path), href)
+    if target is None or not _brain_file(brain, target):
+        report.errors.append(f"{note.path}: superseded_by {href} does not resolve")
+
+
+def _check_designs(brain: Path, report: Report) -> None:
+    pages = {p.path: p for p in design_pages(brain)}
+    for page in pages.values():
+        for key in ("part_of", "related"):
+            for href in _as_list(page.meta.get(key)):
+                target = _target(page.path, href)
+                if target is not None and target not in pages:
+                    report.errors.append(f"{page.path}: {key} {href} is not a design page")
+        cycle = _part_of_cycle(pages, page)
+        if cycle and page.path == min(cycle):
+            report.errors.append(f"{page.path}: part_of cycle: {', '.join([*cycle, cycle[0]])}")
+    users: dict[tuple[str, str], list[str]] = {}
+    for page in pages.values():
+        users.setdefault((page.kind, page.id.strip()), []).append(page.path)
+    for (kind, ident), paths in sorted(users.items()):
+        if len(paths) > 1:
+            what = f"confluence page {ident} is tracked by" if kind == "confluence" else f"jira HLD {ident} is used by"
+            report.errors.append(f"{what} {' and '.join(paths)}")
+
+
+def _part_of_cycle(pages: dict[str, DesignPage], start: DesignPage) -> list[str] | None:
+    """The `part_of` chain from `start` back to itself, or None."""
+    chain = [start.path]
+    step = _target(start.path, start.meta.get("part_of"))
+    while step in pages and step not in chain:
+        chain.append(step)
+        step = _target(step, pages[step].meta.get("part_of"))
+    return chain if step == start.path else None
+
+
+def _check_tracked(brain: Path, note: Note, data: dict, body: str, report: Report) -> None:
+    kind = _KINDS[note.path.parts[0]]
+    jira = data.get("jira")
+    if not isinstance(jira, str) or not jira.strip():
+        report.errors.append(f"{note.path}: initiative and milestone pages need a jira key")
+    _check_markers(note, body, report)
     if "snapshot" in data:
         snapshot = data["snapshot"]
         if not isinstance(snapshot, str) or not _resource_ok(brain, note.path, snapshot):
@@ -150,7 +251,7 @@ def _check_tracked(brain: Path, note: Note, data: dict, body: str, report: Repor
 def _check_aliases(brain: Path, report: Report) -> None:
     users: dict[str, list[str]] = {}
     spelled: dict[str, str] = {}
-    for page in tracked_pages(brain):
+    for page in [*tracked_pages(brain), *design_pages(brain)]:
         for alias in dict.fromkeys(a.strip() for a in page.aliases if a.strip()):
             key = alias.casefold()
             spelled.setdefault(key, alias)
@@ -257,6 +358,7 @@ def validate_brain(brain: Path) -> Report:
         if len(note.path.parts) > 1 and note.path.parts[0] in WIKI_FOLDERS:
             _check_page(brain, note, settings, report)
     _check_aliases(brain, report)
+    _check_designs(brain, report)
     _check_jira_keys(brain, report)
     _check_ledger(brain, report)
     _check_tasks(brain, report)
