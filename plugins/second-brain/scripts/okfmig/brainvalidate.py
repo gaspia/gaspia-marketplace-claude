@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
 from okfmig import typerules
+from okfmig.assetpage import ASSETS, asset_pages
 from okfmig.brain import RAW, WIKI_FOLDERS, BrainSettings, load_settings
 from okfmig.designpage import UNLINKED
 from okfmig.designtrack import DESIGNS, DesignPage, design_pages
@@ -104,6 +105,8 @@ def _check_folder_rules(brain: Path, note: Note, data: dict, body: str, report: 
         _check_tracked(brain, note, data, body, report)
     elif folder == DESIGNS:
         _check_design(brain, note, data, body, report)
+    elif folder == ASSETS:
+        _check_asset(brain, note, data, body, report)
     elif folder == _DECISIONS:
         _check_decision(brain, note, data, report)
 
@@ -195,6 +198,20 @@ def _check_design(brain: Path, note: Note, data: dict, body: str, report: Report
         report.warnings.append(f"{path}: frame section ## {heading} is missing")
 
 
+def _check_asset(brain: Path, note: Note, data: dict, body: str, report: Report) -> None:
+    path = str(note.path)
+    subtype = data.get("subtype")
+    if not isinstance(subtype, str) or not subtype.strip():
+        report.errors.append(f"{path}: an asset page needs a subtype")
+    elif subtype.strip() == "odc-service" and not _has_heading(body, 2, "Owner"):
+        report.warnings.append(f"{path}: ## Owner is missing")
+    if not is_empty_value(data.get("okf_bundle")):
+        snapshot = data.get("bundle_snapshot")
+        if not isinstance(snapshot, str) or not _resource_ok(brain, note.path, snapshot):
+            report.errors.append(f"{path}: bundle_snapshot {snapshot} is not an existing file under raw/")
+    _check_markers(note, body, report)
+
+
 def _check_decision(brain: Path, note: Note, data: dict, report: Report) -> None:
     href = data.get("superseded_by")
     if is_empty_value(href):
@@ -222,6 +239,23 @@ def _check_designs(brain: Path, report: Report) -> None:
         if len(paths) > 1:
             what = f"confluence page {ident} is tracked by" if kind == "confluence" else f"jira HLD {ident} is used by"
             report.errors.append(f"{what} {' and '.join(paths)}")
+
+
+def _check_assets(brain: Path, report: Report) -> None:
+    pages = asset_pages(brain)
+    known = {p.path for p in pages}
+    for page in pages:
+        for href in _as_list(page.meta.get("depends_on")):
+            target = _target(page.path, href)
+            if target is not None and target not in known:
+                report.errors.append(f"{page.path}: depends_on {href} is not an asset page")
+    users: dict[str, list[str]] = {}
+    for page in pages:
+        if page.bundle:
+            users.setdefault(page.bundle.strip(), []).append(page.path)
+    for name, paths in sorted(users.items()):
+        if len(paths) > 1:
+            report.errors.append(f"bundle {name} is linked from {' and '.join(paths)}")
 
 
 def _part_of_cycle(pages: dict[str, DesignPage], start: DesignPage) -> list[str] | None:
@@ -359,6 +393,7 @@ def validate_brain(brain: Path) -> Report:
             _check_page(brain, note, settings, report)
     _check_aliases(brain, report)
     _check_designs(brain, report)
+    _check_assets(brain, report)
     _check_jira_keys(brain, report)
     _check_ledger(brain, report)
     _check_tasks(brain, report)

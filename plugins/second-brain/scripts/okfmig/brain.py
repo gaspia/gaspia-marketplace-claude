@@ -16,6 +16,7 @@ WIKI_FOLDERS: dict[str, str] = {
     "initiatives": "initiative",
     "milestones": "milestone",
     "areas": "area",
+    "assets": "asset",
     "people": "person",
     "designs": "design",
     "decisions": "decision",
@@ -51,6 +52,12 @@ tracking:
 """
 DEFAULT_BRAIN_YAML += TRACKING_YAML
 
+ASSETS_YAML = """\
+assets:
+  okf_bundles: ""    # path to a local okf-bundles checkout, for /second-brain:brain-asset
+"""
+DEFAULT_BRAIN_YAML += ASSETS_YAML
+
 _MODES = ("source", "batch", "autonomous")
 
 
@@ -67,6 +74,7 @@ class BrainSettings:
     tracking_project_teams: tuple[tuple[str, str], ...] = ()
     tracking_closed_statuses: tuple[str, ...] = ("Discarded", "Cancelled", "Won't Do")
     tracking_jira_base_url: str = ""
+    assets_okf_bundles: str = ""
 
     def effective_batch_size(self, single_note: bool) -> int:
         if single_note or self.review_mode == "source":
@@ -98,6 +106,15 @@ def _base_url(tracking: dict[str, Any], path: Path) -> str:
         return ""
     if not isinstance(value, str) or (value.strip() and not re.match(r"^https?://[^/\s]+", value.strip())):
         raise ValueError(f"{path}: tracking.jira_base_url {value!r} must be empty or an http(s) URL")
+    return value.strip()
+
+
+def _okf_bundles(assets: dict[str, Any], path: Path) -> str:
+    value = assets.get("okf_bundles")
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError(f"{path}: assets.okf_bundles {value!r} must be a path string")
     return value.strip()
 
 
@@ -165,6 +182,7 @@ def load_settings(brain: Path) -> BrainSettings:
         project_teams,
         closed,
         _base_url(tracking, path),
+        _okf_bundles(_section(raw, "assets", path), path),
     )
 
 
@@ -255,6 +273,24 @@ def _append_tracking(path: Path) -> bool:
     return True
 
 
+def _append_assets(path: Path) -> bool:
+    """Append the default `assets:` block to a settings file that lacks it; True when the file changed."""
+    old = path.read_bytes().decode("utf-8")
+    try:
+        raw = YAML(typ="safe").load(old) or {}
+    except YAMLError as exc:
+        raise ValueError(f"{path}: invalid YAML: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: expected a mapping at top level")
+    if "assets" in raw:
+        return False
+    eol = "\r\n" if "\r\n" in old else "\n"
+    sep = "" if not old or old.endswith("\n") else eol
+    block = ASSETS_YAML.replace("\n", eol)
+    path.write_bytes(f"{old}{sep}{eol}{block}".encode())
+    return True
+
+
 def init_brain(brain: Path) -> list[str]:
     """Create or update the brain layout; return the created or changed paths (relative to the brain)."""
     changed: list[str] = []
@@ -269,8 +305,11 @@ def init_brain(brain: Path) -> list[str]:
         settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text(DEFAULT_BRAIN_YAML, encoding="utf-8")
         changed.append(".okf/brain.yaml")
-    elif _append_tracking(settings):
-        changed.append(".okf/brain.yaml")
+    else:
+        # no short-circuit: both appenders must run
+        appended = [_append_tracking(settings), _append_assets(settings)]
+        if any(appended):
+            changed.append(".okf/brain.yaml")
     if _write_types(brain / ".okf" / "types.yaml"):
         changed.append(".okf/types.yaml")
     if _write_schema(brain / "CLAUDE.md"):

@@ -5,8 +5,10 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from assetfix import write_hand_page
 from confluencefake import FakeConfluence
 from jirafake import FakeFetcher
+from okfmig.assettrack import AssetOptions, run_assets
 from okfmig.brain import BrainSettings, init_brain
 from okfmig.brainvalidate import validate_brain
 from okfmig.frontmatter import parse
@@ -687,3 +689,66 @@ def test_design_source_must_be_known(tmp_path: Path) -> None:
 def test_jira_design_needs_hld(tmp_path: Path) -> None:
     files = {"designs/a.md": _design(design_source="jira", confluence="1000001"), "milestones/m1.md": _M1}
     assert "designs/a.md: a jira design needs an hld key" in _errors(_brain_with(tmp_path, files))
+
+
+_ASSET_HEAD = "---\ntype: asset\n{extra}title: {title}\ndescription: {title}.\ntags: []\n---\n\n{title}.\n"
+_SNAPSHOT = "raw/okf-bundles/example-service/2026-12-15/overview.md"
+
+
+def _asset(brain: Path, stem: str, **fields: str) -> str:
+    _write_root_index(brain)
+    extra = "".join(f"{k}: {v}\n" for k, v in {"subtype": "odc-service", **fields}.items())
+    rel = f"assets/{stem}.md"
+    _write(brain, {rel: _ASSET_HEAD.format(extra=extra, title=stem.upper())})
+    return rel
+
+
+def test_asset_needs_subtype(brain: Path) -> None:
+    _write_root_index(brain)
+    _write(brain, {"assets/x.md": _ASSET_HEAD.format(extra="", title="X")})
+    assert "assets/x.md: an asset page needs a subtype" in validate_brain(brain).errors
+
+
+def test_odc_service_without_owner_warns(brain: Path) -> None:
+    _asset(brain, "x")
+    assert "assets/x.md: ## Owner is missing" in validate_brain(brain).warnings
+
+
+def test_bundle_linked_twice(brain: Path) -> None:
+    _write(brain, {_SNAPSHOT: "# Example service\n"})
+    for stem in ("a", "b"):
+        _asset(brain, stem, okf_bundle="example-service", bundle_snapshot=f"../{_SNAPSHOT}")
+    errors = validate_brain(brain).errors
+    assert "bundle example-service is linked from assets/a.md and assets/b.md" in errors
+
+
+def test_bundle_snapshot_must_exist(brain: Path) -> None:
+    _asset(brain, "a", okf_bundle="example-service")
+    _asset(brain, "b", okf_bundle="other", bundle_snapshot="../raw/okf-bundles/other/missing.md")
+    errors = validate_brain(brain).errors
+    assert "assets/a.md: bundle_snapshot None is not an existing file under raw/" in errors
+    missing = "../raw/okf-bundles/other/missing.md"
+    assert f"assets/b.md: bundle_snapshot {missing} is not an existing file under raw/" in errors
+
+
+def test_depends_on_must_be_asset(brain: Path) -> None:
+    _write(brain, {"concepts/c.md": "---\ntype: concept\ntitle: C\ndescription: C.\ntags: []\n---\n\nC.\n"})
+    _asset(brain, "a", depends_on="[../concepts/c.md]")
+    assert "assets/a.md: depends_on ../concepts/c.md is not an asset page" in validate_brain(brain).errors
+
+
+def test_asset_unpaired_marker(brain: Path) -> None:
+    rel = _asset(brain, "a")
+    page = brain / rel
+    page.write_text(page.read_text(encoding="utf-8") + "\n<!-- okf-track:bundle -->\n", encoding="utf-8")
+    assert "assets/a.md: unpaired okf-track:bundle marker" in validate_brain(brain).errors
+
+
+def test_imported_page_is_valid(brain: Path, okf) -> None:
+    _write_root_index(brain)
+    write_hand_page(brain)
+    settings = BrainSettings(assets_okf_bundles=str(okf.checkout))
+    run_assets(
+        brain, "example-service", settings, date(2026, 12, 15), AssetOptions(bundle="example-service"), okf.cache
+    )
+    assert validate_brain(brain).errors == []

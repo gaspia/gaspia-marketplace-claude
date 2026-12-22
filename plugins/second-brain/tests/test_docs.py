@@ -44,8 +44,17 @@ def test_plugin_versions_match():
     plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
     market = json.loads((ROOT.parents[1] / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
     entry = next(p for p in market["plugins"] if p["name"] == "second-brain")
-    assert plugin["version"] == entry["version"] == "0.6.0"
+    assert plugin["version"] == entry["version"] == "0.7.0"
     assert plugin["description"] == entry["description"]
+
+
+def test_brain_asset_command_runs_framed_and_validate():
+    text = (ROOT / "commands" / "brain-asset.md").read_text(encoding="utf-8")
+    assert (
+        text.index('okf_brain.py" asset ')
+        < text.index('okf_brain.py" asset-framed')
+        < text.index('okf_brain.py" validate')
+    )
 
 
 def _brain_help() -> str:
