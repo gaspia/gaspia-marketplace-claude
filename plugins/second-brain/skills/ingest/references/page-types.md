@@ -15,7 +15,7 @@ Read this before writing any page. The brain's `CLAUDE.md` schema section states
   - `sources`: one `{resource, title}` entry per source that contributed to the page. `resource` is the relative path to the raw snapshot, either from the page (`../raw/...`) or from the brain root (`raw/...`); use the page-relative form. Add an entry when a new source contributes; never drop one.
   - `status: inferred` when the page holds any inferred sentence. Each inferred sentence also ends with `(inferred)`. Inferred means a reasonable reading that no source states outright; a fact in no source and not inferable is left out.
   - `aliases` (optional list): other names the page is known by (nicknames, acronyms). `similar` matches them.
-- **Links.** Standard relative markdown links, never wikilinks: `[Quota Service](../projects/quota-service.md)`. Percent-encode spaces and parentheses in targets (`%20`, `%28`, `%29`). Link related pages inline where they are mentioned.
+- **Links.** Standard relative markdown links, never wikilinks: `[Widget Service](../projects/widget-service.md)`. Percent-encode spaces and parentheses in targets (`%20`, `%28`, `%29`). Link related pages inline where they are mentioned.
 - **Citations.** Every claim from a source cites it as `[1]`, `[2]`. The page ends with a level-1 `# Citations` section: a numbered list linking the raw snapshots. Numbers are per page; reuse a source's existing number when you edit a page. `validate` checks each citation link resolves to a file under `raw/`.
 - **Personal and performance content.** Only on person pages, only under `## Personal` (family, interests, personal context) when `people.personal` is true, and `## Performance` (feedback, self-assessments, growth areas) when `people.performance` is true. With a setting off, write none of that content anywhere, and say in the review what you skipped.
 - **Punctuation.** Plain punctuation, no em dashes.
@@ -30,7 +30,7 @@ Read this before writing any page. The brain's `CLAUDE.md` schema section states
 | `milestone` | `milestones/` | A Jira value milestone. Created only by `track`. |
 | `area` | `areas/` | An ongoing responsibility with no end (a team, a domain, a practice). |
 | `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as an ODC service. |
-| `person` | `people/` | One person. Filename is their name (`david-santos.md`). |
+| `person` | `people/` | One person. Filename is their name (`alex-morgan.md`). |
 | `decision` | `decisions/` | One decision, ADR style. |
 | `source` | `sources/` | The summary of one ingested source. Path given by `next`. |
 
@@ -74,7 +74,7 @@ Sections: `## Goal`, `## Status` (state plus the date it was true: "Almost produ
 ```markdown
 ## Goal
 
-Build v1 of the Quota Service and hand it over to [Cloud Enablement Services](../areas/cloud-enablement-services.md) [1].
+Build v1 of the Widget Service and hand it over to [Service Operations](../areas/service-operations.md) [1].
 
 ## Status
 
@@ -82,7 +82,7 @@ MVP almost production ready, deployed but not live (as of 2026-10-26) [1].
 
 ## People
 
-- [David Santos](../people/david-santos.md) [1]
+- [Alex Morgan](../people/alex-morgan.md) [1]
 ```
 
 ### initiative
@@ -116,11 +116,11 @@ Sections: `## Role`, `## Team`, `## Works on`, `## Decisions`, then `## Personal
 ```markdown
 ## Role
 
-Product manager for the Quota Service handover [1].
+Product manager for the Widget Service handover [1].
 
 ## Works on
 
-- [Quota Service](../projects/quota-service.md) [1]
+- [Widget Service](../projects/widget-service.md) [1]
 ```
 
 ### design
@@ -143,18 +143,18 @@ Path: exactly the `summary page` path printed by `next` (`sources/<YYYY-MM-DD>-<
 ```markdown
 ---
 type: source
-title: David Santos 1o1 20261026
-description: Handover 1:1 on the Quota Service built by AI Platform.
+title: Alex Morgan 1o1 20261026
+description: Handover 1:1 on the Widget Service built by Platform Team.
 tags: [meeting, one-on-one]
 timestamp: 2026-11-17T10:30:00+00:00
 sources:
-  - resource: ../raw/main/Work/Initiatives/Asset%20Handover/AI%20Platform/David%20Santos%201o1%2020261026.md
-    title: David Santos 1o1 20261026
+  - resource: ../raw/main/Work/Initiatives/Asset%20Handover/Platform%20Team/Alex%20Morgan%201o1%2020261026.md
+    title: Alex Morgan 1o1 20261026
 ---
 
 ## Origin
 
-[Raw snapshot](../raw/main/Work/Initiatives/Asset%20Handover/AI%20Platform/David%20Santos%201o1%2020261026.md), from `main:Work/Initiatives/Asset Handover/AI Platform/David Santos 1o1 20261026.md`.
+[Raw snapshot](../raw/main/Work/Initiatives/Asset%20Handover/Platform%20Team/Alex%20Morgan%201o1%2020261026.md), from `main:Work/Initiatives/Asset Handover/Platform Team/Alex Morgan 1o1 20261026.md`.
 
 ## Summary
 
@@ -162,14 +162,14 @@ sources:
 
 ## Key takeaways
 
-- The Quota Service MVP is deployed but not live [1].
+- The Widget Service MVP is deployed but not live [1].
 
 ## Pages updated
 
-- [Quota Service](../projects/quota-service.md)
-- [David Santos](../people/david-santos.md)
+- [Widget Service](../projects/widget-service.md)
+- [Alex Morgan](../people/alex-morgan.md)
 
 # Citations
 
-1. [David Santos 1o1 20261026](../raw/main/Work/Initiatives/Asset%20Handover/AI%20Platform/David%20Santos%201o1%2020261026.md)
+1. [Alex Morgan 1o1 20261026](../raw/main/Work/Initiatives/Asset%20Handover/Platform%20Team/Alex%20Morgan%201o1%2020261026.md)
 ```

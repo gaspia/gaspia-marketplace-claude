@@ -5,7 +5,7 @@ Status: Draft, pending approval
 
 ## Intent
 
-Paulo is building a portable, AI-assisted second brain with Claude Code, Obsidian, and the Open Knowledge Format (OKF, spec at https://okf.md/spec/, v0.1 plus v0.2 additions). The long-term goals are: knowledge as linked markdown concepts with metadata and indexes, Claude capturing and maintaining it, AI querying the graph, and everything staying portable, versioned, and tool-independent.
+The user is building a portable, AI-assisted second brain with Claude Code, Obsidian, and the Open Knowledge Format (OKF, spec at https://okf.md/spec/, v0.1 plus v0.2 additions). The long-term goals are: knowledge as linked markdown concepts with metadata and indexes, Claude capturing and maintaining it, AI querying the graph, and everything staying portable, versioned, and tool-independent.
 
 The first step is a skill that migrates any existing Obsidian vault into an OKF-conformant bundle, so later skills (concept extraction, enrichment, querying) can rely on a uniform format.
 
@@ -39,7 +39,7 @@ The first step is a skill that migrates any existing Obsidian vault into an OKF-
 
 ## Constraints
 
-- Target vault today: `/Users/paulo.alves/Documents/Obsidian Vault` (git repo, ~106 notes, ~248 wikilinks, many `![[Pasted image ...]]` embeds, Notion-imported frontmatter, a nested cloned git repo at `Training/HuggingFace_NLP/notebooks/`, a hand-curated OKF-ish subtree at `second-brain/`). The skill must work on any vault, not just this one.
+- Target vault today: `~/Notes` (git repo, ~106 notes, ~248 wikilinks, many `![[Pasted image ...]]` embeds, Notion-imported frontmatter, a nested cloned git repo at `Training/HuggingFace_NLP/notebooks/`, a hand-curated OKF-ish subtree at `second-brain/`). The skill must work on any vault, not just this one.
 - `.obsidian/` files change constantly (Obsidian + `github-sync` plugin). Do not edit them, and do not count them when checking that the tree is clean.
 - The vault's `second-brain/CLAUDE.md` defines conventions: plain punctuation, no em dashes; `concept` = one idea per file.
 - Plugin lives in this marketplace repo (`gaspia-marketplace-claude`).
@@ -50,11 +50,11 @@ The first step is a skill that migrates any existing Obsidian vault into an OKF-
 2. **Skill + bundled deterministic script (chosen).** A Python script does scan, plan, apply, validate. Claude does the judgment: proposes type rules, classifies leftovers, walks the user through the plan. Exact, repeatable, reviewable, and the script runs without Claude.
 3. **Standalone CLI tool + thin skill.** Most portable, but packaging and release overhead with no current user outside this plugin. Can evolve from 2 later without a rewrite.
 
-Paulo chose approach 2.
+The user chose approach 2.
 
-## Decisions made with Paulo
+## Decisions made with the user
 
-- Use the OKF-compliant format strictly, including for his existing `second-brain/index.md` and `log.md` (no frontmatter in `index.md`; `log.md` grouped under `## YYYY-MM-DD` headings).
+- Use the OKF-compliant format strictly, including for their existing `second-brain/index.md` and `log.md` (no frontmatter in `index.md`; `log.md` grouped under `## YYYY-MM-DD` headings).
 - Migration is format-only (OKF-valid); concept extraction is out of scope.
 - Types: rule-based (folders, tags, existing frontmatter) confirmed by the user, with Claude classifying notes no rule covers and the user reviewing those. `concept` is one of the types, meaning a single reusable idea as defined in `second-brain/CLAUDE.md`.
 - Links: relative markdown links (not `/`-prefixed bundle-absolute), because Obsidian resolves relative links reliably.
@@ -135,7 +135,7 @@ Applies to note bodies only. Skips fenced code blocks, inline code, and frontmat
 | `![[Note]]` | `![Note](rel/path/Note.md)` |
 
 - Resolution follows Obsidian: a target starting with `./` or `../` is relative to the linking note's folder and is normalized to a vault path. Any other target containing `/` is a vault path. Otherwise match by filename (with or without extension). With several matches, prefer the one Obsidian would pick (shortest path, then closest folder); report it as ambiguous in the plan.
-- **Date wikilinks** (Paulo's decision): a wikilink whose target is an ISO date (`YYYY-MM-DD`, optionally followed by a time) and that does not resolve to an existing note is a date, not a link. It becomes plain text: the alias if there is one, else the target. `[[2026-11-09]]` becomes `2026-11-09`, and `[[2026-11-09|2026-11-09 16:04]]` becomes `2026-11-09 16:04`. Embeds (`![[2026-11-09]]`) are not affected. If a note with that name exists (for example a real daily note), it is converted as a normal link, so no working link is lost. The plan lists these under "dates unlinked".
+- **Date wikilinks** (the user's decision): a wikilink whose target is an ISO date (`YYYY-MM-DD`, optionally followed by a time) and that does not resolve to an existing note is a date, not a link. It becomes plain text: the alias if there is one, else the target. `[[2026-11-09]]` becomes `2026-11-09`, and `[[2026-11-09|2026-11-09 16:04]]` becomes `2026-11-09 16:04`. Embeds (`![[2026-11-09]]`) are not affected. If a note with that name exists (for example a real daily note), it is converted as a normal link, so no working link is lost. The plan lists these under "dates unlinked".
 - Other unresolved targets become links to the path Obsidian would create the note at (vault root unless `.obsidian/app.json` sets `newFileFolderPath`). OKF allows broken links, and they are listed in the plan.
 - Paths are relative to the linking note, encoded the way Obsidian writes markdown links (spaces as `%20`; also encode `(`, `)`, `#`, `%`, `^` in the path part). Heading anchors use Obsidian's form (`%20` for spaces), not GitHub slugs.
 - Existing standard markdown links are left alone.

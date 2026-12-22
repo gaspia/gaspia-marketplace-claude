@@ -31,7 +31,7 @@
 1. CRLF line endings or a UTF-8 BOM in a note: frontmatter is still detected, and untouched lines keep their line endings. Test in Task 3.
 2. Wikilinks inside Markdown tables use an escaped pipe (`[[Note\|alias]]`): treated as alias, output `[alias](Note.md)` with no stray backslash. Test in Task 5.
 3. Case differences between link and file (`[[embeddings]]` vs `Embeddings.md`): Obsidian matches case-insensitively, so this resolves. Test in Task 5.
-4. Titles with YAML-special or non-ASCII characters (`M2. O11 Infras: Portfolios`, `Chat with Architect - João`, `#tag-like`): emitted `title` is valid YAML and round-trips exactly. Test in Task 3.
+4. Titles with YAML-special or non-ASCII characters (`M2. Infra Notes: Portfolios`, `Chat with Mentor - Zoë`, `#tag-like`): emitted `title` is valid YAML and round-trips exactly. Test in Task 3.
 5. A `.md` file that is not valid UTF-8: reported as blocking with its path, never crashes or gets rewritten. Test in Task 2.
 
 ---
@@ -155,7 +155,7 @@ Note on the spec's "single file" packaging: the entry script stays a single PEP 
   - `test_noop_when_complete`: returns identical string object content.
   - `test_invalid_yaml_reported`: `"---\na: [\n---\n"` → `data is None`, `error` non-empty. `"---\n- a\n---\n"` → error (non-mapping).
   - `test_crlf_and_bom` (Review Focus 1): `"﻿---\r\nGoal: x\r\n---\r\nbody\r\n"` → parse has block; `ensure_fields(..., {"type": "note"})` == `"﻿---\r\nGoal: x\r\ntype: note\r\n---\r\nbody\r\n"`.
-  - `test_special_titles_round_trip` (Review Focus 4): for each of `"M2. O11 Infras: Portfolios"`, `"Chat with Architect - João"`, `"#tag-like"`, `"yes"`, `"2026-11-09"`: `parse(ensure_fields("", {"title": t})).data["title"] == t` and is a `str`.
+  - `test_special_titles_round_trip` (Review Focus 4): for each of `"M2. Infra Notes: Portfolios"`, `"Chat with Mentor - Zoë"`, `"#tag-like"`, `"yes"`, `"2026-11-09"`: `parse(ensure_fields("", {"title": t})).data["title"] == t` and is a `str`.
   - `test_empty_file`: `ensure_fields("", {"type": "note"}) == "---\ntype: note\n---\n"`.
   - `test_strip`: `strip("---\ntype: index\n---\n\n# C\n") == "# C\n"`.
 - [ ] **Step 2: Run** `uv run pytest tests/test_frontmatter.py -v`. Expected: FAIL.
@@ -182,7 +182,7 @@ Note on the spec's "single file" packaging: the entry script stays a single PEP 
 - [ ] **Step 1: Failing tests:**
   - `test_precedence`: config with override for `a.md` → `meeting`, rule folder `**` → `note`, default `x`. Existing `type: Concept` → `("Concept", "existing")`; `a.md` without type → `("meeting", "override")`; `b.md` → `("note", "rule 1: folder **")`.
   - `test_empty_type_is_missing`: `data={"type": ""}` with default `note` → `("note", "default")`.
-  - `test_each_rule_kind`: folder `second-brain/concepts/**` matches `second-brain/concepts/embeddings.md`; tag `meeting` matches `tags: "Meeting, x"` and body tag `meeting`; field `{name: Type, value: Meeting}` matches `{"Type": "Meeting"}`; filename `^o2o ` matches `Work/o2o Batista.md`.
+  - `test_each_rule_kind`: folder `second-brain/concepts/**` matches `second-brain/concepts/embeddings.md`; tag `meeting` matches `tags: "Meeting, x"` and body tag `meeting`; field `{name: Type, value: Meeting}` matches `{"Type": "Meeting"}`; filename `^o2o ` matches `Work/o2o Alex.md`.
   - `test_unclassified`: no rules, no default → `(None, "unclassified")`.
   - `test_load_rejects_bad_type`: rule with `type: Meeting Notes` → `ValueError`.
   - `test_load_missing_file_is_empty`.
@@ -382,6 +382,6 @@ Note on the spec's "single file" packaging: the entry script stays a single PEP 
 - Consumes: the CLI from Task 9; `references/types-yaml.md` from Task 4.
 
 - [ ] **Step 1: Write SKILL.md.** Frontmatter `name: okf-migrate`, `description: Migrate an Obsidian vault to the Open Knowledge Format (OKF), or re-run to bring new notes up to OKF. Use when the user asks to migrate, convert, or make a vault OKF-compliant, or to normalize new notes in an OKF vault.` Body (under ~120 lines): the spec's 9-step workflow, with exact commands `uv run <skill-base-dir>/scripts/okf_migrate.py <subcommand> "<vault>"`; where `types.yaml` lives and to read `references/types-yaml.md` before drafting it; how to classify unclassified notes (read the note, propose a type and a one-line reason, write into `overrides`, user reviews); how to handle reserved-name files flagged as notes (confirm with the user, record in `reserved:`); the review checklist (blocking, renames, ambiguous, unresolved, dates unlinked); state the undo command before apply; never commit; hand-off reminders (Obsidian "New link format" → "Relative path to file", "Use [[Wikilinks]]" off, pause `github-sync` during the run).
-- [ ] **Step 2: Rehearse on a copy.** `cp -R "/Users/paulo.alves/Documents/Obsidian Vault" <scratchpad>/vault-copy`, commit any pending `.obsidian` changes in the copy only, then run `scan`, draft a `types.yaml` (at least `default: note` plus folder rules for `second-brain/concepts/**` → `concept`), `plan`, `apply`, `validate --plan`. Expected: `validate` exit 0, nested `notebooks/` untouched, `second-brain/` files match the formats verified in Task 9. Run `plan` again: zero ops. Record any surprises (crashes, odd link conversions) and fix them with a regression test in the owning module before continuing. Never write to the real vault.
+- [ ] **Step 2: Rehearse on a copy.** `cp -R "~/Notes" <scratchpad>/vault-copy`, commit any pending `.obsidian` changes in the copy only, then run `scan`, draft a `types.yaml` (at least `default: note` plus folder rules for `second-brain/concepts/**` → `concept`), `plan`, `apply`, `validate --plan`. Expected: `validate` exit 0, nested `notebooks/` untouched, `second-brain/` files match the formats verified in Task 9. Run `plan` again: zero ops. Record any surprises (crashes, odd link conversions) and fix them with a regression test in the owning module before continuing. Never write to the real vault.
 - [ ] **Step 3: Validate plugin.** From repo root `claude plugin validate .`. Expected: `✔ Validation passed`.
 - [ ] **Step 4: Commit.** `git add -A && git commit -m "feat(okf-migrate): skill workflow and docs"`

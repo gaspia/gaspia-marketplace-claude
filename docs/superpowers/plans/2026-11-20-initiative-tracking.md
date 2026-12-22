@@ -14,7 +14,7 @@ All paths below are relative to `plugins/second-brain/`. Run commands from there
 
 ## Global Constraints
 
-- **The repo is public.** Test fixtures are synthetic: invented keys (`ABC-1`, `ABC-10`, `TEAMX-5`), people (`Ana Silva`), teams (`Team Alpha`), and text. Never commit JSON captured from the real Jira, and never commit snapshots from Paulo's brain.
+- **The repo is public.** Test fixtures are synthetic: invented keys (`ABC-1`, `ABC-10`, `TEAMX-5`), people (`Ana Silva`), teams (`Team Alpha`), and text. Never commit JSON captured from the real Jira, and never commit snapshots from the user's brain.
 - Reuse the `okfmig` package; no second entry script. Black and Ruff at 120.
 - `raw/` is immutable: a snapshot file is never rewritten or deleted.
 - Exit codes: 0 ok, 1 refused or failed, 2 usage or preflight error.
@@ -31,7 +31,7 @@ All paths below are relative to `plugins/second-brain/`. Run commands from there
 ## Review Focus
 
 - Re-running `track` when nothing changed in Jira: no new snapshot, pages byte-identical, no log line (Task 7 `test_track_rerun_is_noop`).
-- A page whose managed block lost one marker (Paulo deleted it while editing): that page is reported failed and left untouched, never clobbered (Task 5 `test_replace_block_refuses_unpaired_markers`, Task 7 `test_track_unpaired_marker_fails_page_only`).
+- A page whose managed block lost one marker (the user deleted it while editing): that page is reported failed and left untouched, never clobbered (Task 5 `test_replace_block_refuses_unpaired_markers`, Task 7 `test_track_unpaired_marker_fails_page_only`).
 - A VM with no children, an initiative with no VMs: blocks render `No epics yet.` / `No value milestones yet.` instead of an empty table (Task 5 `test_render_empty_blocks`).
 - Two different issues whose summaries kebab to the same filename, or a filename taken by an unrelated page: the second gets `-2` (Task 7 `test_track_filename_clash_gets_suffix`).
 - An issue with no description (`description: null`) or with media and unknown ADF nodes: snapshot renders `(no description)` or placeholders, never crashes (Task 2 `test_adf_null_and_unknown_nodes`, Task 4 `test_snapshot_without_description`).
@@ -350,7 +350,7 @@ Output, one per line, in this order: `warning: ...` (stderr); `adopt? <KEY> <sum
 - Create: `skills/ingest/references/tracking.md` (framing rules)
 - Modify: `README.md` (repo root, second-brain section: one paragraph), `.claude-plugin/plugin.json` (`version` → `0.4.0`)
 
-`commands/brain-track.md` (frontmatter `description: Track a Jira initiative or value milestone in the second brain, or refresh everything tracked`, `argument-hint: [<KEY | alias>] [--alias NAME] [--all-milestones]`). Body, in order: brain path from `SECOND_BRAIN` (same wording as `brain-task.md`); run `uv run "${CLAUDE_PLUGIN_ROOT}/scripts/okf_brain.py" track "<brain>" $ARGUMENTS`; on `adopt?` output, ask Paulo per key with `AskUserQuestion` (options: each hit path, "Create a new page"), then re-run with `--adopt KEY=PAGE` / `--no-adopt KEY`; for each `needs framing:` page, read `references/tracking.md` once, read the page's latest snapshot (its `snapshot` frontmatter), write the frame sections, then run `track-framed "<brain>" <path or key>`; report status changes, created and adopted pages, and failures (a `koda` auth error: tell Paulo to run `koda tool atlassian auth status`). Never commit.
+`commands/brain-track.md` (frontmatter `description: Track a Jira initiative or value milestone in the second brain, or refresh everything tracked`, `argument-hint: [<KEY | alias>] [--alias NAME] [--all-milestones]`). Body, in order: brain path from `SECOND_BRAIN` (same wording as `brain-task.md`); run `uv run "${CLAUDE_PLUGIN_ROOT}/scripts/okf_brain.py" track "<brain>" $ARGUMENTS`; on `adopt?` output, ask the user per key with `AskUserQuestion` (options: each hit path, "Create a new page"), then re-run with `--adopt KEY=PAGE` / `--no-adopt KEY`; for each `needs framing:` page, read `references/tracking.md` once, read the page's latest snapshot (its `snapshot` frontmatter), write the frame sections, then run `track-framed "<brain>" <path or key>`; report status changes, created and adopted pages, and failures (a `koda` auth error: tell the user to run `koda tool atlassian auth status`). Never commit.
 
 `references/tracking.md`: frame sections map from the description (initiative: North Star, Problem, Outcomes, Success Metrics, Context, Use Cases; milestone: Problem, Outcomes, Use Cases, Success Metrics; "Problem Statement" → Problem, "Main Use Cases / JTBDs" → Use Cases); distill, do not improve; cite the snapshot as `[n]` in `# Citations` and in `sources`; an uncovered section gets exactly `Not defined in the source (as of <date>).`; on refresh replace only frame text, never notes, managed blocks or extra sections; never write inside okf-track markers; plain punctuation.
 
@@ -362,10 +362,10 @@ Output, one per line, in this order: `warning: ...` (stderr); `adopt? <KEY> <sum
 
 ### Task 12: Rehearsal against real Jira (not committed)
 
-Run on a throwaway copy of Paulo's brain; nothing from it is committed.
+Run on a throwaway copy of the user's brain; nothing from it is committed.
 
-- [ ] **Step 1:** `git clone "$SECOND_BRAIN" <scratchpad>/brain-rehearsal` (or `cp -r` when the brain is a subfolder of a repo, then `git init` and commit). Set `tracking.teams` to Paulo's team in its `brain.yaml`.
+- [ ] **Step 1:** `git clone "$SECOND_BRAIN" <scratchpad>/brain-rehearsal` (or `cp -r` when the brain is a subfolder of a repo, then `git init` and commit). Set `tracking.teams` to the user's team in its `brain.yaml`.
 - [ ] **Step 2:** `uv run scripts/okf_brain.py track <copy> <VM-KEY>` (a real VM key). Expected: exit 0 or an `adopt?` prompt; pages under `milestones/` and `initiatives/`; snapshots under `raw/jira/`.
 - [ ] **Step 3:** Re-run the same command. Expected: every line `unchanged`, `git status` in the copy shows no new changes.
 - [ ] **Step 4:** Run `uv run scripts/okf_brain.py track <copy> <INITIATIVE-KEY>` (its initiative key) and then `uv run scripts/okf_brain.py validate <copy>`. Expected: validate exits 0 apart from frame warnings for unframed pages.
-- [ ] **Step 5:** Report what was off (rendering, team grouping, adoption hits) to Paulo, with no Jira content pasted into the repo.
+- [ ] **Step 5:** Report what was off (rendering, team grouping, adoption hits) to the user, with no Jira content pasted into the repo.

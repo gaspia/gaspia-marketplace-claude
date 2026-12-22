@@ -5,20 +5,20 @@ Builds on: `2026-12-09-design-tracking-design.md` (design tracking) and `2026-11
 
 ## Intent
 
-Paulo wants the brain to hold detailed information about **assets** (long-lived resources such as ODC services) for two readers:
+The user wants the brain to hold detailed information about **assets** (long-lived resources such as ODC services) for two readers:
 
 - **People**, to understand how an asset is built, how it works and how it relates to other assets.
 - **AI coding agents**, as context when they implement bug fixes or new features in the asset's code.
 
-The brain already has asset pages, written by hand from a repo's README and Backstage `catalog-info` (`assets/example-service.md` and five others), under an `asset` type Paulo added to his own brain. They hold the catalog half: purpose, APIs, dependencies, owner, value stream. The "how it works" half is missing.
+The brain already has asset pages, written by hand from a repo's README and Backstage `catalog-info` (`assets/example-service.md` and five others), under an `asset` type the user added to their own brain. They hold the catalog half: purpose, APIs, dependencies, owner, value stream. The "how it works" half is missing.
 
 That half already exists elsewhere: **okf-bundles** generates one OKF v0.2 documentation bundle per repository from the code. A team of agents writes it, a verifier checks every claim against the cited code on `main`, and git history marks a concept stale when its code changes. The brain must not regenerate code-level docs: a second copy would go stale and compete with the code-checked one.
 
-So the brain becomes the **hub** for each asset: catalog facts, a short cited "how it works" distilled from the bundle, links to other assets, and the bundle itself kept as an immutable snapshot under `raw/` for the detail. Coding agents use the bundle (Paulo's answer); the snapshot lets them, and people in Obsidian, read it without the VPN-only bundle server.
+So the brain becomes the **hub** for each asset: catalog facts, a short cited "how it works" distilled from the bundle, links to other assets, and the bundle itself kept as an immutable snapshot under `raw/` for the detail. Coding agents use the bundle (the user's answer); the snapshot lets them, and people in Obsidian, read it without the VPN-only bundle server.
 
 ## Goals
 
-- `asset` is a page type of the plugin (folder `assets/`), with the conventions Paulo's brain already uses, so `brain-init` sets it up and `similar` finds assets.
+- `asset` is a page type of the plugin (folder `assets/`), with the conventions the user's brain already uses, so `brain-init` sets it up and `similar` finds assets.
 - An asset page can be linked to an OKF bundle. Importing it keeps an immutable, browsable copy of the whole bundle under `raw/okf-bundles/`.
 - Every refresh notices when the bundle changed, keeps a copy of the new version, and records on the asset page what changed in the asset, in a few readable lines.
 - The asset page carries a short, cited `## How it works` distilled from the current bundle, with links into the snapshot for the detail.
@@ -55,16 +55,16 @@ So the brain becomes the **hub** for each asset: catalog facts, a short cited "h
 2. **A skill only.** Claude copies the files and compares versions by following instructions. Quick to build, but copying about 200 files and judging what changed by hand is error-prone and untestable, against the plugin's pattern.
 3. **A flag on `brain-track`.** Same as 1, but one refresh for everything. `brain-track` is Jira-centred and already has 8 flags.
 
-Paulo picked 1, and asked to make `asset` a plugin type first.
+The user picked 1, and asked to make `asset` a plugin type first.
 
-## Decisions made with Paulo
+## Decisions made with the user
 
 - Asset information comes from both catalog sources (README, Backstage) and the code, through okf-bundles (option 3 of the first discussion).
 - Coding agents use the bundle; the brain links into it.
 - Bundles are imported as OKF Markdown files, kept as snapshots in their own folder under `raw/`, not as wiki pages.
 - `asset` becomes a plugin type.
 - Approach 1: a new command, `/second-brain:brain-asset`.
-- Pilot: Example Service. Its bundle does not exist yet; Paulo generates it in a local okf-bundles checkout first (see Pilot).
+- Pilot: Example Service. Its bundle does not exist yet; the user generates it in a local okf-bundles checkout first (see Pilot).
 - `brain-asset` creates a missing asset page, from the repo's README and Backstage `catalog-info.yaml` (the catalog half, cited) plus the bundle (the "how it works" half), so one command takes an asset from nothing to complete. It never creates a duplicate of an existing page.
 
 ## Design
@@ -77,16 +77,16 @@ New entry in `WIKI_FOLDERS`, the schema template, `page-types.md` and the defaul
 | --- | --- | --- |
 | `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as an ODC service. |
 
-This codifies the conventions in Paulo's brain `CLAUDE.md` today:
+This codifies the conventions in the user's brain `CLAUDE.md` today:
 
 - Frontmatter adds `subtype` (required; the only value for now is `odc-service`: a microservice with a GitHub repo, a Backstage entry and an owner team), a tag matching the subtype, and optional `repo` (GitHub URL) and `backstage` (catalog entry URL), filled only from a source or the user.
 - Sections, in order: a short description (no heading), `## Purpose`, `## How it works`, `## Dependencies`, `## Owner`, `## Projects`, `## People`, `## Decisions`, `## Changes`, managed `## Used by`, managed `## Bundle`, then `# Citations`. Omit empty ones. `## How it works`, `## Dependencies`, `## Changes`, `## Used by` and `## Bundle` are new.
 - `## Owner` links one owner team in `areas/`, never a value stream; required for `odc-service` (a `validate` warning when missing).
 - Ownership is recorded both ways: the owner team's area page lists its assets under `## Assets`. `page-types.md` adds `## Assets` to the `area` sections, with the rule that whoever writes an asset's `## Owner` (ingest or Claude) keeps the area's `## Assets` in sync. It is a page rule, not a script-managed block: there is no machine-readable owner field, and `brain-asset` never touches `## Owner`. (Claude's call, after the builder check.)
-- Paulo's six existing asset pages already pass these rules (checked 2026-12-15: `type: asset`, `subtype`, every `sources` entry and citation resolves under `raw/`, sections `## Purpose`, `## Owner`, `## Projects`), so no migration step is needed. Their top-level `resource:` key (the repo URL) is kept as written.
+- The user's six existing asset pages already pass these rules (checked 2026-12-15: `type: asset`, `subtype`, every `sources` entry and citation resolves under `raw/`, sections `## Purpose`, `## Owner`, `## Projects`), so no migration step is needed. Their top-level `resource:` key (the repo URL) is kept as written.
 - Ingest may create and edit asset pages as it does other pages, except the sections `brain-asset` owns: `## How it works` and `## Changes` (Claude, from the bundle) and the managed blocks.
 
-Moving `assets/` into `WIKI_FOLDERS` makes `similar` scan assets, so the brain `CLAUDE.md` note "`similar` does not scan `assets/` yet" goes away. `brain-init` on Paulo's brain finds the `assets/**` rule already present and adds nothing. His own `## Brain conventions` asset bullets above the generated section then repeat the schema; the plugin command tells him once that he may delete them (it never edits text outside the generated section).
+Moving `assets/` into `WIKI_FOLDERS` makes `similar` scan assets, so the brain `CLAUDE.md` note "`similar` does not scan `assets/` yet" goes away. `brain-init` on the user's brain finds the `assets/**` rule already present and adds nothing. Their own `## Brain conventions` asset bullets above the generated section then repeat the schema; the plugin command tells them once that they may delete them (it never edits text outside the generated section).
 
 ### Where a bundle comes from
 
@@ -107,7 +107,7 @@ When `source.json`'s `url` differs from the asset page's `repo`, the run prints 
 - `content_sha256` hashes, over the copied files sorted by relative path, each path and its content, leaving out what every docs run moves without changing the documentation: `.okf-docs/status.json`, the root `log.md`, and the `generated` and `verified` frontmatter keys of each concept. A new snapshot is written only when the hash differs from the latest one. Otherwise nothing is copied, and only `bundle_synced`, `code_commit` and `bundle_verified` advance (the bundle still holds at the newer commit), so a run that only re-verified concepts makes no snapshot and no change entry. (Claude's call, after the builder check.)
 - Git stores identical file contents once, so repeated full copies cost little in repository size, only in file count.
 - Snapshots are never edited or deleted, are not ingest ledger entries, and are not validated as brain pages (`raw/**` is excluded). `validate` checks only that the paths the asset page names exist.
-- Obsidian: if bundle pages crowd search and the graph, Paulo can add `raw/okf-bundles/` to Obsidian's Excluded files. The README says so.
+- Obsidian: if bundle pages crowd search and the graph, the user can add `raw/okf-bundles/` to Obsidian's Excluded files. The README says so.
 
 ### Frontmatter
 
@@ -142,15 +142,15 @@ The bundle snapshot is added to `sources` (`{resource: <bundle_snapshot>, title:
 
 When `asset <brain> <ref> --bundle <name>` finds no asset page for `<ref>`:
 
-1. **Duplicate check.** The script looks for an existing page: `similar` on `<ref>` and on the bundle name, plus any asset page whose `repo` equals the bundle's `source.json` `url`. With any hit it writes nothing and prints `adopt? <ref>` followed by `  <score>  <path>  <title>` lines, as `track` does. The plugin command asks Paulo with one option per hit plus "Create a new page", then re-runs with `--adopt PAGE` (link the bundle to that page) or `--create`.
+1. **Duplicate check.** The script looks for an existing page: `similar` on `<ref>` and on the bundle name, plus any asset page whose `repo` equals the bundle's `source.json` `url`. With any hit it writes nothing and prints `adopt? <ref>` followed by `  <score>  <path>  <title>` lines, as `track` does. The plugin command asks the user with one option per hit plus "Create a new page", then re-runs with `--adopt PAGE` (link the bundle to that page) or `--create`.
 2. **Catalog snapshots.** okf-bundles keeps a clone of the code repository at `~/.cache/okf-docs/repos/<owner>/<repo>/` (from `source.json` `url`), at `origin/main`. The script copies its root `README.md` and `catalog-info.yaml`, byte for byte, to `raw/github/<owner>/<repo>/<YYYY-MM-DD>/` (same-day suffix rules). A missing clone or file is reported (`warning: <asset>: no <file> in <clone>`) and skipped; the page is still created.
 3. **Skeleton page.** The script writes `assets/<kebab-case of ref>.md` with `type: asset`, `title` (the ref), `repo` (the `source.json` `url`), `sources` (the catalog snapshots), then imports the bundle as for an existing page (first-imported entry, Bundle block). It prints `needs catalog: <path> <readme-snapshot|none> <catalog-snapshot|none>` before the `needs summary` line.
-4. **Catalog half (Claude).** For `needs catalog`, Claude reads the two snapshots and writes, cited: `description`, `aliases` (the Backstage name and the repo name), `subtype` and its tag (from the known subtypes; when none fits, it asks Paulo), `backstage` (the catalog entry URL, when the Backstage site is known from the catalog file or an existing asset page; otherwise left out), and `## Purpose` (what the asset does, the APIs it provides and consumes, its data stores, its system and value stream, as the existing asset pages do). For `## Owner`, it takes the catalog's `spec.owner` and runs `similar` over `areas/`: one clear hit is linked, and the area's `## Assets` gets the asset; several hits or none, it asks Paulo (an area page is created only with his yes, per the page rules). This step follows `review.mode`: in `source` and `batch` mode the draft page is shown for approval before `validate`; in `autonomous` mode only the questions are asked.
+4. **Catalog half (Claude).** For `needs catalog`, Claude reads the two snapshots and writes, cited: `description`, `aliases` (the Backstage name and the repo name), `subtype` and its tag (from the known subtypes; when none fits, it asks the user), `backstage` (the catalog entry URL, when the Backstage site is known from the catalog file or an existing asset page; otherwise left out), and `## Purpose` (what the asset does, the APIs it provides and consumes, its data stores, its system and value stream, as the existing asset pages do). For `## Owner`, it takes the catalog's `spec.owner` and runs `similar` over `areas/`: one clear hit is linked, and the area's `## Assets` gets the asset; several hits or none, it asks the user (an area page is created only with their yes, per the page rules). This step follows `review.mode`: in `source` and `batch` mode the draft page is shown for approval before `validate`; in `autonomous` mode only the questions are asked.
 5. Then `needs summary` and `asset-framed` as for any asset. A refresh never re-reads the catalog files: catalog facts change through ingest or by hand, as today.
 
 ### Relations between assets
 
-`depends_on` is written only through `asset-relate`, so `## Used by` always matches. Claude records a dependency when it writes `## Dependencies` from the bundle (and may from `## Purpose`, which already lists consumed APIs from Backstage). Paulo can set or remove one by hand with the same command; as with designs, a pair Paulo set or removed is pinned and inference leaves it alone (`depends_on_inferred`, `relations_pinned`, mirroring the design fields). A dependency on an asset with no page stays as plain text in `## Dependencies` and is not in `depends_on`.
+`depends_on` is written only through `asset-relate`, so `## Used by` always matches. Claude records a dependency when it writes `## Dependencies` from the bundle (and may from `## Purpose`, which already lists consumed APIs from Backstage). The user can set or remove one by hand with the same command; as with designs, a pair the user set or removed is pinned and inference leaves it alone (`depends_on_inferred`, `relations_pinned`, mirroring the design fields). A dependency on an asset with no page stays as plain text in `## Dependencies` and is not in `depends_on`.
 
 ### Commands
 
@@ -170,7 +170,7 @@ Script (`okf_brain.py`):
 
 - With `--depends-on` or `--undepend`, run `asset-relate` without `--inferred`, report, stop.
 - When `assets.okf_bundles` is empty, say how to set it and stop.
-- Otherwise run `asset`, show `warning:` and `failed:` lines. On `adopt?` lines, ask Paulo with `AskUserQuestion` and re-run with `--adopt` or `--create`. Then for each asset:
+- Otherwise run `asset`, show `warning:` and `failed:` lines. On `adopt?` lines, ask the user with `AskUserQuestion` and re-run with `--adopt` or `--create`. Then for each asset:
   - `needs catalog`: write the catalog half as in Creating a missing asset page.
   - `needs change entry`: run `diff -ru` between the two snapshot folders (skipping `.okf-docs/status.json` and `log.md`) and write one entry at the top of `## Changes`: `- <today>, code <old7> → <new7>: <what changed in the asset>. [n]`, citing the new snapshot's `overview.md`. Say what changed in the asset: endpoints or message contracts added or removed, new dependencies, configuration, architecture rules, behaviour. When only wording changed, the entry text is exactly `wording only, no change to the asset`. Never edit earlier entries.
   - `needs summary`: read the snapshot's `overview.md`, its root and area `index.md` files and the concepts they point to as needed (not all ~200), and the existing asset pages. Rewrite `## How it works` and `## Dependencies`; record each dependency on an existing asset page with `asset-relate --inferred` (skip pinned pairs, and remove with `--undepend --inferred` an inferred one the bundle no longer supports).
@@ -191,7 +191,7 @@ Script (`okf_brain.py`):
 
 ### Pilot
 
-Not plugin work, but the reason for it. Paulo:
+Not plugin work, but the reason for it. The user:
 
 1. Clones okf-bundles, adds `https://github.com/example-org/Example.Service` to `config/repositories.yaml` (`ignore: []`, `template: none`), and runs `/okf-operations:bootstrap` at its root.
 2. Sets `assets.okf_bundles` and runs `/second-brain:brain-asset example-service --bundle Example.Service`.

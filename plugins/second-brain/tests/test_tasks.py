@@ -164,7 +164,7 @@ def test_transition_unknown_or_closed_refused():
         transition(Path("."), store, "dddddddd", "done", TODAY)
 
 
-SNAPSHOT = "Paulo to write up the routing\ndecision by Friday.\nAna to send the deck."
+SNAPSHOT = "Sam to write up the routing\ndecision by Friday.\nAna to send the deck."
 ORIGIN = "vault:Sync.md"
 SETTINGS = BrainSettings()
 

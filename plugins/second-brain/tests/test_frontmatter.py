@@ -58,8 +58,8 @@ def test_crlf_and_bom() -> None:
 
 
 TITLES = [
-    "M2. O11 Infras: Portfolios",
-    "Chat with Architect - João",
+    "M2. Infra Notes: Portfolios",
+    "Chat with Mentor - Zoë",
     "#tag-like",
     "yes",
     "2026-11-09",

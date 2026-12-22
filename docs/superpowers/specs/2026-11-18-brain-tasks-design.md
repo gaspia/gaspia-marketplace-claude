@@ -5,11 +5,11 @@ Status: Approved
 
 ## Intent
 
-The `ingest` skill (already merged) distills notes into cited wiki pages. It handles knowledge well and commitments not at all: a meeting note that says "Paulo to write up the Private Gateway routing decision by Friday" becomes a line in a source summary and then nothing. Decisions get a page; action items evaporate.
+The `ingest` skill (already merged) distills notes into cited wiki pages. It handles knowledge well and commitments not at all: a meeting note that says "Sam to write up the Private Gateway routing decision by Friday" becomes a line in a source summary and then nothing. Decisions get a page; action items evaporate.
 
-This design adds the missing half: action items extracted from the same sources, kept as mutable state beside the wiki, and surfaced daily. The target is a single morning command that answers what is overdue, what is due today, and what Paulo is waiting on from someone else, with every item traceable to the note that produced it.
+This design adds the missing half: action items extracted from the same sources, kept as mutable state beside the wiki, and surfaced daily. The target is a single morning command that answers what is overdue, what is due today, and what the user is waiting on from someone else, with every item traceable to the note that produced it.
 
-The why: Paulo runs an engineering team, so most of his list is other people's commitments to him, and the sources that record them are the same 1:1 and sync notes the brain already ingests. A landscape scan (2026-11-18) found nothing to reuse: the OKF ecosystem defines no task, owner, due date or completion state anywhere, and no file-based Obsidian task system models an assignee, so delegation is unoccupied territory. Extraction is a commodity; the state half is not.
+The why: the user runs an engineering team, so most of their list is other people's commitments to them, and the sources that record them are the same 1:1 and sync notes the brain already ingests. A landscape scan (2026-11-18) found nothing to reuse: the OKF ecosystem defines no task, owner, due date or completion state anywhere, and no file-based Obsidian task system models an assignee, so delegation is unoccupied territory. Extraction is a commodity; the state half is not.
 
 ## Goals
 
@@ -18,16 +18,16 @@ The why: Paulo runs an engineering team, so most of his list is other people's c
 - Re-ingesting a changed source updates the tasks it already produced instead of creating duplicates.
 - A daily view: overdue, due today, waiting on others, stale, new.
 - A per-person view of open items, for 1:1 preparation.
-- Let Paulo tick boxes in Obsidian and have the script read them back.
+- Let the user tick boxes in Obsidian and have the script read them back.
 - Keep the brain OKF-conformant and portable; keep the wiki unchanged in character.
-- Hold only Paulo's own follow-ups; team-visible work stays in Jira.
+- Hold only the user's own follow-ups; team-visible work stays in Jira.
 
 ## Non-goals
 
 - Replacing Jira, or any two-way sync with it (Phase 4, its own spec).
 - Recurring tasks, subtasks, dependencies, priorities, estimates, time tracking.
 - Parsing natural-language dates ("next week", "end of sprint").
-- Notifications, reminders, or anything that runs without Paulo asking.
+- Notifications, reminders, or anything that runs without the user asking.
 - Calendar integration (Phase 4).
 - The unattended daily path (Phase 3, its own spec; see Daily path).
 - Query and Lint operations (later skills, as in the ingest design).
@@ -57,17 +57,17 @@ The why: Paulo runs an engineering team, so most of his list is other people's c
 - **B. A separate store plus generated views (chosen).** `.okf/tasks.json` holds state, written only by the script; markdown views are generated from it and read back. The wiki keeps its character, task state gets a deterministic owner, and the views stay disposable.
 - **C. Inline checkboxes on project and person pages as the source of truth.** Closest to how Obsidian users usually work. Rejected: no single place to query from, it fights "never regenerate", and the scan found Obsidian Bases queries whole notes rather than checkboxes inside them, so this approach would hard-depend on Dataview (no release since April 2025) or the experimental Datacore.
 
-## Decisions made with Paulo
+## Decisions made with the user
 
 - Tasks get their own layer rather than a seventh page type.
 - Extraction rides inside the existing ingest flow rather than a parallel workflow.
 - Four phases: (1) store, extraction, `today`, validation; (2) markdown round-trip, `agenda`, `digest`; (3) the unattended daily path; (4) Calendar then a narrow Jira link.
 - The daily path may commit automatically, through `done --commit`, and only there. The bulk-import path keeps its review gate and manual commits.
-- Team-visible work lives in Jira; the brain holds only Paulo's own follow-ups.
-- Build rather than adopt, on the scan's finding that nothing reusable exists. The one piece worth plugging in rather than writing is capture (Granola Sync, if Paulo uses Granola).
+- Team-visible work lives in Jira; the brain holds only the user's own follow-ups.
+- Build rather than adopt, on the scan's finding that nothing reusable exists. The one piece worth plugging in rather than writing is capture (Granola Sync, if the user uses Granola).
 - Approach B.
 - Old sources do not produce tasks: only a source dated within `tasks.max_age_days` (default 30) of the ingest date is extracted from, so a bulk import of years of notes does not bury `today`.
-- The boundary with Jira: a delegated item becomes a `waiting` task only when it was committed to Paulo personally or he is the one who must chase it. Team backlog work (bugs, features, tickets the team tracks) is skipped.
+- The boundary with Jira: a delegated item becomes a `waiting` task only when it was committed to the user personally or they are the one who must chase it. Team backlog work (bugs, features, tickets the team tracks) is skipped.
 
 ## Design
 
@@ -102,7 +102,7 @@ One entry per task in `.okf/tasks.json`:
 | `sources` | One or more `{origin, raw_path, quote}`: the source and its snapshot in the ledger's `<source-name>:<relative path>` form, and a short verbatim quote of the commitment from that source. The first entry is the one the id came from. |
 | `page` | The project or area page this belongs to, when a source states one. |
 | `inferred` | Which of `owner` and `due` Claude inferred rather than read. |
-| `manual` | Which of `owner` and `due` Paulo set through a `task` transition. Re-ingest never overwrites these. |
+| `manual` | Which of `owner` and `due` the user set through a `task` transition. Re-ingest never overwrites these. |
 | `created`, `updated`, `closed` | ISO dates. `updated` is the last state or field change (drives the stale bucket). `closed` is null while open or waiting. |
 
 The id is derived at creation so that re-snapshotting a corrected note produces the same id for an unchanged commitment, which is what makes re-ingest safe without any lookup. It is then frozen: a reworded commitment, or the same commitment recorded in a second source, is attached to the existing task through an explicit `same_as` (below), never by recomputing the id (designer's call). This keeps "one task per commitment" true across rewording and across sources.
@@ -113,13 +113,13 @@ The store also records the date `today` last ran, for its "new" bucket. The rest
 
 Claude writes `.okf-ingest/batches/<batch-id>/tasks.json` while processing the batch, and `done` merges it. The contract, which belongs in `references/task-rules.md`:
 
-- A task needs a stated commitment and an actor. "Paulo to write up the routing decision by Friday" is a task; "we should probably look at multi-infrastructure support sometime" is not. The same judgment as "when a page earns its place".
+- A task needs a stated commitment and an actor. "Sam to write up the routing decision by Friday" is a task; "we should probably look at multi-infrastructure support sometime" is not. The same judgment as "when a page earns its place".
 - Cite the source. A task with no citation is a validation error, exactly as for a page.
-- Only Paulo's own follow-ups. A commitment by someone else is a task only when it was made to Paulo or he must chase it; team backlog work is Jira's and is listed as "not made tasks: Jira work".
+- Only the user's own follow-ups. A commitment by someone else is a task only when it was made to the user or they must chase it; team backlog work is Jira's and is listed as "not made tasks: Jira work".
 - Only recent sources. The source date is the one ingest already uses for the summary page; a source older than `tasks.max_age_days` yields no tasks, and its commitments are listed as "not made tasks: too old". An undated source is extracted from, and flagged as undated in the review draft (designer's call).
 - Record a due date only when the source states one. A relative date the source states ("by Friday") resolves against the source's own date and is marked inferred.
-- Resolve the owner to a person page when one exists, otherwise keep the bare name and mark it inferred. A commitment in Paulo's own notes with no stated actor ("send the deck to X") takes `default_owner`, marked inferred (designer's call); anything vaguer is not a task.
-- Run `task-similar` before adding any task, in every review mode. Every hit is a duplicate question for Paulo, exactly as `similar` is for pages. When he answers "same task", the batch entry carries `same_as: <id>`.
+- Resolve the owner to a person page when one exists, otherwise keep the bare name and mark it inferred. A commitment in the user's own notes with no stated actor ("send the deck to X") takes `default_owner`, marked inferred (designer's call); anything vaguer is not a task.
+- Run `task-similar` before adding any task, in every review mode. Every hit is a duplicate question for the user, exactly as `similar` is for pages. When they answer "same task", the batch entry carries `same_as: <id>`.
 - The review draft gains an "actions extracted" section listing, per source: tasks to create, tasks to update, items deliberately not made tasks (with the reason), and the duplicate questions.
 
 `done` merges each batch entry (designer's call):
@@ -164,7 +164,7 @@ Task state changes do not touch `log.md` (designer's call). The log is the brain
 
 ### Daily path (Phase 3, its own spec)
 
-The intent: an inbox folder, a `--mode` flag on `snapshot` and `done` overriding `review.mode` for one run, and a `/brain-daily` command that snapshots the inbox, ingests autonomously, runs `today`, and writes the result into Paulo's Obsidian daily note. The bulk-import path keeps its review gate; only the daily path runs unattended.
+The intent: an inbox folder, a `--mode` flag on `snapshot` and `done` overriding `review.mode` for one run, and a `/brain-daily` command that snapshots the inbox, ingests autonomously, runs `today`, and writes the result into the user's Obsidian daily note. The bulk-import path keeps its review gate; only the daily path runs unattended.
 
 Decided now: the daily path commits automatically through `done --commit`, one commit per batch, made only after the batch fully succeeds, with a pathspec limited to the brain folder (including `.okf/`) so nothing else staged in the repo is swept in, a message generated from the source names, and never a push. Each run therefore ends clean and the next morning's `snapshot` is not blocked. The ingest skill's hard rule becomes "never commit, except `done --commit` on the daily path".
 

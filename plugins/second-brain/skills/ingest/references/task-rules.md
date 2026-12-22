@@ -1,17 +1,17 @@
 # Task rules
 
-Read this before extracting any action item. Tasks are the user's follow-ups, kept in `.okf/tasks.json`. You never write that store: you write one batch file, and `done` checks and merges it. The brain's `CLAUDE.md` schema section points here. The examples assume the user is Paulo.
+Read this before extracting any action item. Tasks are the user's follow-ups, kept in `.okf/tasks.json`. You never write that store: you write one batch file, and `done` checks and merges it. The brain's `CLAUDE.md` schema section points here. The examples assume the user is Sam.
 
 ## When a commitment is a task
 
-- **A stated commitment and an actor.** "Paulo to write up the routing decision by Friday" is a task. "We should probably look at multi-infrastructure support sometime" is not. This is the same judgment as "When a page earns its place" in `references/page-types.md`: the source must say it, you do not read it in.
+- **A stated commitment and an actor.** "Sam to write up the routing decision by Friday" is a task. "We should probably look at multi-infrastructure support sometime" is not. This is the same judgment as "When a page earns its place" in `references/page-types.md`: the source must say it, you do not read it in.
 - **No stated actor.** A commitment in the user's own notes with no actor ("send the deck to X") is a task with `owner` null. `done` gives it `tasks.default_owner` (default `me`) and marks `owner` inferred.
 - **Anything vaguer is not a task.** Wishes, ideas, open questions and "someone should" stay on the wiki pages, if anywhere.
 
 ## Only the user's own follow-ups
 
 - The user's own commitments are tasks.
-- Someone else's commitment is a task only when it was made to the user or the user must chase it ("Ana to send the deck to Paulo"). It gets that person as `owner` and becomes a `waiting` task.
+- Someone else's commitment is a task only when it was made to the user or the user must chase it ("Ana to send the deck to Sam"). It gets that person as `owner` and becomes a `waiting` task.
 - Team backlog work (bugs, features, tickets the team tracks) belongs in Jira, not here. List it in the draft as "not made tasks: Jira work".
 
 ## Only recent sources
@@ -51,7 +51,7 @@ Write `.okf-ingest/batches/<batch-id>/tasks.json` before running `done`: a JSON 
   {
     "origin": "main:Work/Meetings/Sync 20261117.md",
     "text": "Write up the routing decision",
-    "quote": "Paulo to write up the routing decision by Friday.",
+    "quote": "Sam to write up the routing decision by Friday.",
     "owner": "me",
     "due": "2026-11-20",
     "page": null,
@@ -61,7 +61,7 @@ Write `.okf-ingest/batches/<batch-id>/tasks.json` before running `done`: a JSON 
   {
     "origin": "main:Work/Meetings/Sync 20261124.md",
     "text": "Write up the Private Gateway routing decision",
-    "quote": "Paulo to write up the Private Gateway routing decision",
+    "quote": "Sam to write up the Private Gateway routing decision",
     "owner": "me",
     "due": null,
     "page": "projects/private-gateway.md",

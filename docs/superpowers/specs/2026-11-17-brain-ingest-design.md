@@ -5,7 +5,7 @@ Status: Draft, pending approval
 
 ## Intent
 
-Paulo is building a portable, AI-maintained second brain on Obsidian and the Open Knowledge Format (OKF). The `okf-migrate` skill (already merged) makes any vault OKF-valid. This skill is the next step: it imports knowledge from any Obsidian vault or folder into a designated second brain, following Andrej Karpathy's LLM-wiki pattern as closely as possible.
+The user is building a portable, AI-maintained second brain on Obsidian and the Open Knowledge Format (OKF). The `okf-migrate` skill (already merged) makes any vault OKF-valid. This skill is the next step: it imports knowledge from any Obsidian vault or folder into a designated second brain, following Andrej Karpathy's LLM-wiki pattern as closely as possible.
 
 Karpathy's pattern (gist `karpathy/442a6bf555914893e9891c11519de94f`, April 2026) has three layers and three operations:
 
@@ -15,7 +15,7 @@ Karpathy's pattern (gist `karpathy/442a6bf555914893e9891c11519de94f`, April 2026
 - **Ingest** (this skill): read a source, discuss takeaways, write a summary page, update the entity and concept pages it touches (often 10 to 15), update the index, append to the log.
 - **Query** and **Lint**: later, separate skills.
 
-The why: Paulo's knowledge sits in meeting notes, 1:1s, training notes and Notion imports, where ideas are buried. The second brain should hold distilled, linked, cited knowledge that both he and an AI can navigate, and it must stay portable and tool-independent.
+The why: the user's knowledge sits in meeting notes, 1:1s, training notes and Notion imports, where ideas are buried. The second brain should hold distilled, linked, cited knowledge that both the user and an AI can navigate, and it must stay portable and tool-independent.
 
 ## Goals
 
@@ -49,7 +49,7 @@ The why: Paulo's knowledge sits in meeting notes, 1:1s, training notes and Notio
 
 ## Constraints
 
-- Today the brain is `second-brain/` inside `/Users/paulo.alves/Documents/Obsidian Vault`. It has `CLAUDE.md` (its schema), `concepts/` with one concept, and `index.md` / `log.md` in a pre-OKF format. The main vault is not migrated yet.
+- Today the brain is `second-brain/` inside `~/Notes`. It has `CLAUDE.md` (its schema), `concepts/` with one concept, and `index.md` / `log.md` in a pre-OKF format. The main vault is not migrated yet.
 - The skill must work with the brain inside another vault or as its own vault.
 - The existing `CLAUDE.md` rules stay in force: one idea per concept file, kebab-case filenames, definition first, link related concepts inline, never invent facts, mark unsure content `status: inferred`, prefer editing to duplicating, ask when unsure whether two notes are the same idea, plain punctuation (no em dashes).
 - Reuse the `okfmig` package from `okf-migrate` (vault discovery, frontmatter, links, index and log rendering, git helpers, validate).
@@ -61,7 +61,7 @@ The why: Paulo's knowledge sits in meeting notes, 1:1s, training notes and Notio
 - **B. Hybrid (chosen).** A deterministic Python toolkit does the bookkeeping: snapshots, hashes, batching, indexes, log and validation. Claude does the synthesis and edits pages directly after review. This keeps bookkeeping reliable and leaves Claude free to edit pages as the wiki owner.
 - **C. Structured change sets.** Claude emits a JSON change set per batch and the script applies it with plan/apply hash safety. It is the most reviewable, but it is rigid for prose edits like weaving a sentence into an existing page or merging notes. Rejected.
 
-## Decisions made with Paulo
+## Decisions made with the user
 
 - Follow Karpathy's LLM-wiki pattern as closely as possible.
 - Meetings, 1:1s and training notes are sources, not wiki pages. Their content flows into other pages, and each source gets a summary page.
@@ -111,7 +111,7 @@ people:
   performance: true  # feedback, self-assessments, growth areas
 ```
 
-Missing file or missing keys mean these defaults. Batch size by mode (designer's call): `source` uses 1; `batch` and `autonomous` use `batch_size`. Ingesting a single note always uses a batch of one. `done` and `validate` run after every batch in every mode. The person-page defaults are on because Paulo asked for those sections; turning one off stops new content of that kind.
+Missing file or missing keys mean these defaults. Batch size by mode (designer's call): `source` uses 1; `batch` and `autonomous` use `batch_size`. Ingesting a single note always uses a batch of one. `done` and `validate` run after every batch in every mode. The person-page defaults are on because the user asked for those sections; turning one off stops new content of that kind.
 
 ### Pages
 
@@ -145,7 +145,7 @@ Per type (section headings; templates go in `references/`):
 
 ### Workflow (what SKILL.md drives)
 
-1. **Preflight.** Brain path and source path. The brain must be a git repo, or inside one. If `.okf-ingest/batches.json` has pending batches, this is a resume: skip snapshot and continue at step 3, with no clean-tree requirement. Otherwise the tree must be clean (same rule as `okf-migrate`) before `snapshot`. If the brain lacks `.okf/brain.yaml`, run `init`. If `validate` fails, stop and offer `okf-migrate` on the brain first. For Paulo's current `second-brain/`, the intended first run is: `init`, then `okf-migrate` on the brain (its index and log become OKF), then ingest (designer's call).
+1. **Preflight.** Brain path and source path. The brain must be a git repo, or inside one. If `.okf-ingest/batches.json` has pending batches, this is a resume: skip snapshot and continue at step 3, with no clean-tree requirement. Otherwise the tree must be clean (same rule as `okf-migrate`) before `snapshot`. If the brain lacks `.okf/brain.yaml`, run `init`. If `validate` fails, stop and offer `okf-migrate` on the brain first. For the user's current `second-brain/`, the intended first run is: `init`, then `okf-migrate` on the brain (its index and log become OKF), then ingest (designer's call).
 2. **Snapshot.** `okf_brain.py snapshot <brain> <source> [--name]` copies new and changed sources, updates the ledger, and writes batches to the workdir `<brain>/.okf-ingest/batches.json` (git-excluded). It prints counts.
 3. **Per batch** (`okf_brain.py next <brain>` prints the next batch):
    - Claude reads `index.md`, each source snapshot (or its diff, if changed), and the existing pages it may touch.

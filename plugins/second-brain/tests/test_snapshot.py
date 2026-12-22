@@ -152,7 +152,7 @@ def test_summary_page_compact_dates(tmp_path: Path, make_vault: Callable[[Files]
     vault = make_vault(
         {
             **OBSIDIAN,
-            "David Santos 1o1 20261026.md": "1o1\n",
+            "Alex Morgan 1o1 20261026.md": "1o1\n",
             "20261027 Standup.md": "standup\n",
             "Notes 20261399.md": "not a real date\n",
             "Ticket 123456789.md": "nine digits\n",
@@ -166,7 +166,7 @@ def test_summary_page_compact_dates(tmp_path: Path, make_vault: Callable[[Files]
 
     pages = {origin: e.summary_page for origin, e in load_ledger(brain).items()}
     assert pages == {
-        "vault:David Santos 1o1 20261026.md": "sources/2026-10-26-david-santos-1o1.md",
+        "vault:Alex Morgan 1o1 20261026.md": "sources/2026-10-26-alex-morgan-1o1.md",
         "vault:20261027 Standup.md": "sources/2026-10-27-standup.md",
         "vault:Notes 20261399.md": "sources/2026-11-17-notes-20261399.md",
         "vault:Ticket 123456789.md": "sources/2026-11-17-ticket-123456789.md",

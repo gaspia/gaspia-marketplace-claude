@@ -5,34 +5,34 @@ Status: Approved
 
 ## Intent
 
-Paulo's team contributes to initiatives and value milestones (VMs) owned by others. Today what he knows about them is spread across Jira, Confluence and his own 1:1 and meeting notes, and the brain has no page type that holds "what is this initiative for, where does it stand, and what is my team doing in it".
+The user's team contributes to initiatives and value milestones (VMs) owned by others. Today what they know about them is spread across Jira, Confluence and their own 1:1 and meeting notes, and the brain has no page type that holds "what is this initiative for, where does it stand, and what is my team doing in it".
 
-This design adds two tracked page types to the second-brain plugin, `initiative` and `milestone`, kept current from Jira by a script, and framed (what the work is for) by Claude from the Jira description. Paulo's own notes keep flowing into the same pages through the existing ingest.
+This design adds two tracked page types to the second-brain plugin, `initiative` and `milestone`, kept current from Jira by a script, and framed (what the work is for) by Claude from the Jira description. The user's own notes keep flowing into the same pages through the existing ingest.
 
-The why, in Paulo's words: "these are initiatives the team contributes to and I want to ensure a well-structured tracking capability". He is a tracker, not the author: the framing is mirrored from the source, not graded or rewritten.
+The why, in the user's words: "these are initiatives the team contributes to and I want to ensure a well-structured tracking capability". The user is a tracker, not the author: the framing is mirrored from the source, not graded or rewritten.
 
 The format reuses the initiative frame of the shapers workspace repo (`.claude/templates/initiative-template.md`): North Star, Problem, Outcomes, Success Metrics, Context, Use Cases, with a fixed wording for an empty section. The VM frame follows the headings real VMs use in Jira (Problem Statement, Outcomes, Main Use Cases / JTBDs, Success Metrics).
 
 ## Goals
 
 - One page per tracked initiative and one per tracked VM, each with the frame, the current Jira status with an "as of" date, and links between them.
-- On a VM page, every team's contribution: its epics grouped by team, with key, title, status and assignee; Paulo's team first.
+- On a VM page, every team's contribution: its epics grouped by team, with key, title, status and assignee; the user's team first.
 - A cheap, repeatable refresh: re-running one command updates statuses and contributions without a Claude pass and without touching hand-written content.
-- Address any tracked page by Jira key or by an alias (the VM code such as `XY-M1.2.1`, or a name Paulo chooses).
+- Address any tracked page by Jira key or by an alias (the VM code such as `XY-M1.2.1`, or a name the user chooses).
 - Every mirrored fact traceable to a dated, immutable Jira snapshot under `raw/`.
 - The brain stays OKF-conformant and passes `validate`.
 
 ## Non-goals
 
-- Progress inside an epic (stories done out of total, story points, dates). Deferred by Paulo; the design leaves room for it.
+- Progress inside an epic (stories done out of total, story points, dates). Deferred by the user; the design leaves room for it.
 - ProductBoard import. Jira is the system of record for this tracking; ProductBoard may come later.
 - Writing anything back to Jira.
-- Grading the frame with the shapers review rubric. Paulo does not author these initiatives.
-- Running on a schedule. Refresh happens when Paulo asks.
+- Grading the frame with the shapers review rubric. The user does not author these initiatives.
+- Running on a schedule. Refresh happens when the user asks.
 
 ## Anti-goals (failure even if it "works")
 
-- A refresh that overwrites text Paulo or ingest wrote on the page.
+- A refresh that overwrites text the user or ingest wrote on the page.
 - A status shown without the date it was true, or one Claude copied by hand and could get wrong.
 - Editing a file under `raw/` (validate treats it as an error; snapshots are history).
 - A frame section that states something the Jira description does not say.
@@ -41,7 +41,7 @@ The format reuses the initiative frame of the shapers workspace repo (`.claude/t
 ## Constraints
 
 - The plugin is Python run with `uv` (`scripts/okf_brain.py`, package `scripts/okfmig/`), tested with `pytest`. No Node.
-- Jira access goes through the `koda` CLI (`koda tool jira workitem view|search`), installed and authenticated on Paulo's machine. The Atlassian MCP here sits on a deprecated endpoint and is not available to subagents.
+- Jira access goes through the `koda` CLI (`koda tool jira workitem view|search`), installed and authenticated on the user's machine. The Atlassian MCP here sits on a deprecated endpoint and is not available to subagents.
 - `koda tool jira workitem search` returns only `Key`, `Summary`, `Status`, `Assignee` (in an `Issues` list, with `IsLast`), and has no field selection. Issue type, project and team need one `view` per child (about 0.9 s each).
 - `raw/` snapshots are immutable; the ledger (`.okf/sources.json`) flags an edited snapshot as an error.
 - Page rules from `skills/ingest/references/page-types.md` and the schema template apply unless this design states an exception.
@@ -70,9 +70,9 @@ Initiative  ABC-1       issuetype "Initiative"        status Definition
 - **B. Everything through ingest.** Fetch each issue to a markdown file and ingest it like a note. Least new code, but every refresh is a Claude pass over every VM, statuses are copied by hand, and each refresh adds a source summary page.
 - **C. Call the shapers Node scripts** (`jira-extract.mjs`, `assemble-vm-import.mjs`, `jira-adf.mjs`). Proven ADF conversion, but brings Node and four `@atlaskit` packages into a Python plugin, and their output has no frontmatter, so the brain-specific half is still ours.
 
-Paulo chose A, and asked that a VM can be addressed by an alias instead of its Jira key in update operations.
+The user chose A, and asked that a VM can be addressed by an alias instead of its Jira key in update operations.
 
-## Decisions made with Paulo
+## Decisions made with the user
 
 - A new `initiative` page type, rather than reusing `project`.
 - The pages are for tracking work the team contributes to, not for shaping it.
@@ -120,7 +120,7 @@ The script owns `jira*`, `status_since`, `synced`, `snapshot`, `description_sha2
 
 ### Page bodies
 
-Sections in this order. **Frame** sections are written by Claude; **managed** blocks by the script; **notes** sections by ingest or Paulo.
+Sections in this order. **Frame** sections are written by Claude; **managed** blocks by the script; **notes** sections by ingest or the user.
 
 Initiative:
 
@@ -173,7 +173,7 @@ ADF to markdown is a small Python converter in the plugin covering what descript
 ### Teams
 
 - A child's teams: the values of `customfield_15370` when non-empty; otherwise its project's entry in `tracking.project_teams`; otherwise `Team not set` when the child is in the VM's own project (a shared program project names no team); otherwise the project name with a leading `R&D - ` removed. The same rule gives the milestone's `teams` frontmatter, the Ours marker and the Contributions grouping.
-- `tracking.teams` in `.okf/brain.yaml`: the names of Paulo's team(s). Matching is case-insensitive.
+- `tracking.teams` in `.okf/brain.yaml`: the names of the user's team(s). Matching is case-insensitive.
 - `tracking.project_teams` (optional map `PROJECT_KEY: Team name`) overrides the project-name fallback.
 - `tracking.closed_statuses` (default `[Discarded, Cancelled, "Won't Do"]`): statuses whose epics are counted, not listed.
 - `tracking.jira_base_url` (default `""`): the Jira site, for example `https://your-site.atlassian.net`. Keys link to `<url>/browse/<KEY>` and `jira_url` is written; while it is empty, keys in managed blocks are plain text and `jira_url` is not written. The plugin hardcodes no Jira host.
@@ -187,7 +187,7 @@ Everywhere a command takes a `<ref>`, it accepts:
 1. a Jira key (`ABC-10`) or browse URL;
 2. an alias, title or filename stem of an initiative or milestone page, matched case-insensitively and exactly.
 
-A ref that matches more than one page is refused with the list of matches. On creating a milestone or initiative page, `track` adds the code at the start of the summary as an alias when there is one (`XY-M1.2.1` from `XY-M1.2.1: Release Management ...`). `--alias <name>` adds Paulo's own. An alias already used by another tracked page is refused. `validate` reports duplicate aliases across initiative and milestone pages.
+A ref that matches more than one page is refused with the list of matches. On creating a milestone or initiative page, `track` adds the code at the start of the summary as an alias when there is one (`XY-M1.2.1` from `XY-M1.2.1: Release Management ...`). `--alias <name>` adds the user's own. An alias already used by another tracked page is refused. `validate` reports duplicate aliases across initiative and milestone pages.
 
 ### Commands
 
@@ -206,9 +206,9 @@ Script (`okf_brain.py`):
 
 ### Adopting existing pages
 
-The brain already holds initiatives and VMs as `project` pages from earlier notes, marked with `subtype: initiative` or `subtype: value-milestone` (for example `projects/xy-m1-2-release-management.md`, `projects/m1-1-onboarding.md`). None has a Jira key. Paulo chose to adopt them rather than keep duplicates.
+The brain already holds initiatives and VMs as `project` pages from earlier notes, marked with `subtype: initiative` or `subtype: value-milestone` (for example `projects/xy-m1-2-release-management.md`, `projects/m1-1-onboarding.md`). None has a Jira key. The user chose to adopt them rather than keep duplicates.
 
-- Before `track` creates a new initiative or milestone page, it runs `similar` with the Jira summary and with the alias code (`XY-M1.2.1`, also tried without the prefix, `M1.2.1`) against `projects/` pages. On hits it does not create the page: it prints the candidates and exits 1 with `adopt?`, and the plugin command asks Paulo which page (or none) to adopt, then re-runs with `--adopt <page>` or `--no-adopt`.
+- Before `track` creates a new initiative or milestone page, it runs `similar` with the Jira summary and with the alias code (`XY-M1.2.1`, also tried without the prefix, `M1.2.1`) against `projects/` pages. On hits it does not create the page: it prints the candidates and exits 1 with `adopt?`, and the plugin command asks the user which page (or none) to adopt, then re-runs with `--adopt <page>` or `--no-adopt`.
 - Adopting moves the page into `initiatives/` or `milestones/` (keeping its filename unless it clashes), sets `type`, removes `subtype`, adds the tracking frontmatter, and keeps all existing frontmatter (`aliases`, `sources`, `tags`, `productboard`, `parent`, ...) and body text.
 - The existing sections become notes sections. `## Goal`, `## Status` and any other section not in the new layout are kept as written, after the notes sections listed for the type, in their original order (a hand-written `## Status` is renamed `## Status notes` so it does not collide with the managed block). Claude then writes the frame above them.
 - Every link to the old path is rewritten across the wiki (`links.rewrite_md_targets`), and every task in `.okf/tasks.json` whose `page` is the old path is updated, so `validate` stays clean.
@@ -217,7 +217,7 @@ The brain already holds initiatives and VMs as `project` pages from earlier note
 
 `track` prints one line per page (`created`, `updated`, `refreshed` when only the refresh dates changed, `adopted`, `unchanged`; `relinked` for a page whose links an adoption rewrote), and lists pages that **need framing**: no `frame_sha256`, or `frame_sha256` differs from `description_sha256`. It also prints status changes (`ABC-10: Definition -> Solution Design`). Exit codes follow the existing CLI: 0 done, 1 refused, 2 usage error; a `koda` failure exits 1 with its message and writes nothing for the issues it could not fetch.
 
-Plugin command `/second-brain:brain-track [<ref>] [--alias NAME] [--all-milestones]`: runs `track`, then for each page that needs framing, reads its latest snapshot, writes the frame sections with citations (replacing earlier frame text, keeping notes sections), and runs `track-framed`. It shows Paulo the status changes and the pages it framed. Brain path from `SECOND_BRAIN`, as the other commands.
+Plugin command `/second-brain:brain-track [<ref>] [--alias NAME] [--all-milestones]`: runs `track`, then for each page that needs framing, reads its latest snapshot, writes the frame sections with citations (replacing earlier frame text, keeping notes sections), and runs `track-framed`. It shows the user the status changes and the pages it framed. Brain path from `SECOND_BRAIN`, as the other commands.
 
 ### Log and validation
 

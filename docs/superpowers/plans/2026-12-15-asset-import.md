@@ -30,7 +30,7 @@ All paths below are relative to `plugins/second-brain/`. Run commands from there
 ## Review Focus
 
 1. **A bundle whose concepts carry YAML dates or lists in `generated`/`verified`** (ruamel returns `datetime`): the normalized hash must be stable across two reads and ignore only those two keys. Test in Task 2.
-2. **An existing hand-written asset page with `# Citations` at the end** (Paulo's six pages): `## Changes` and the managed blocks go above `# Citations`, and every other byte of the page is unchanged. Test in Task 3.
+2. **An existing hand-written asset page with `# Citations` at the end** (the user's six pages): `## Changes` and the managed blocks go above `# Citations`, and every other byte of the page is unchanged. Test in Task 3.
 3. **Two refreshes the same day, the second with changes**: `<date>-2/` is written and `needs change entry` diffs from the last entry's snapshot, not the newest. Test in Task 4.
 4. **A `similar` hit outside `assets/`** (a `projects/example-service.md` exists): it is not an adoption candidate, so the page is created. Test in Task 4.
 5. **Repo URL spellings**: `https://github.com/example-org/example-service`, with a trailing `/`, with `.git`, or in another letter case all resolve the same asset and the same cache clone. Test in Task 3 and Task 2.

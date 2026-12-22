@@ -5,9 +5,9 @@ Builds on: `2026-11-20-initiative-tracking-design.md` (initiative and milestone 
 
 ## Intent
 
-Paulo tracks the value milestones (VMs) his team contributes to. Each VM's cross-team "how" lives in a High-Level Architecture document, which Shapers calls an Architecture Design (AD). Today the brain only lists the VM's HLD Jira item (key, summary, status) under `## Design work`; the design itself is never read.
+The user tracks the value milestones (VMs) their team contributes to. Each VM's cross-team "how" lives in a High-Level Architecture document, which Shapers calls an Architecture Design (AD). Today the brain only lists the VM's HLD Jira item (key, summary, status) under `## Design work`; the design itself is never read.
 
-ADs keep changing while a VM is shaped and built: options are dropped, assets and teams are added, decisions are reversed. Paulo wants to **keep up with how a design changes** without re-reading it, and, **when he asks**, pull the decisions and concepts it contains into the brain's existing decision and concept pages.
+ADs keep changing while a VM is shaped and built: options are dropped, assets and teams are added, decisions are reversed. The user wants to **keep up with how a design changes** without re-reading it, and, **when they ask**, pull the decisions and concepts it contains into the brain's existing decision and concept pages.
 
 ## Goals
 
@@ -30,7 +30,7 @@ ADs keep changing while a VM is shaped and built: options are dropped, assets an
 ## Anti-goals (failure even if it "works")
 
 - A change log that is noise: entries for version bumps that changed nothing readable, or entries that paraphrase the whole document instead of saying what changed.
-- Extraction that runs on its own: decisions and concepts are written only when Paulo asks.
+- Extraction that runs on its own: decisions and concepts are written only when the user asks.
 - Extracted decisions that silently disappear or get overwritten when the AD changes; a reversed decision must stay, marked superseded.
 - Real Confluence or Jira content in this public repository (tests, examples, fixtures, commit messages).
 
@@ -38,7 +38,7 @@ ADs keep changing while a VM is shaped and built: options are dropped, assets an
 
 - Same stack and rules as tracking: Python via `uv`, the `okfmig` package, `koda` as the only Atlassian client, atomic writes per page, the script never commits.
 - `koda tool confluence get <id|url> --json` returns `{pageId, spaceKey, title, url, version, content, warnings}`, with `content` as markdown. It does not return who made the version or when.
-- `koda tool confluence search --cql "<CQL>" --json` returns results with `author` and `lastModified`; `id = <pageId>` finds one page. `author` is the page's **creator**, not its last editor (checked against pages Paulo last modified but did not create), and `koda` exposes no last editor. So the brain records when a page was last modified, never who changed it.
+- `koda tool confluence search --cql "<CQL>" --json` returns results with `author` and `lastModified`; `id = <pageId>` finds one page. `author` is the page's **creator**, not its last editor (checked against pages the user last modified but did not create), and `koda` exposes no last editor. So the brain records when a page was last modified, never who changed it.
 - The HLD's design link is Jira's "Link to deliverable" field, `customfield_15827` (the first http(s) URL in it), as in Shapers' `jira-design-source.mjs`. The HLD issue type is named `HLD`.
 - `koda tool confluence get <id> --out <dir>` downloads the page's attachment images and points the markdown at the saved files. Without the Confluence attachment permission it downloads nothing, keeps `![name](name.png)` references and puts `could not download N image(s) (missing Confluence attachment permission)` in `warnings` (seen on a real AD whose three diagrams are PNG attachments). The fix is a one-time `koda tool atlassian auth login`.
 - `koda tool jira workitem attachment download <KEY> [--id ID ...] --out <dir>` downloads an issue's attachments, for images in an HLD description.
@@ -47,20 +47,20 @@ ADs keep changing while a VM is shaped and built: options are dropped, assets an
 ## Approaches considered
 
 1. **Track ADs inside `brain-track` (chosen).** New `design` page type; ADs found through the milestone's HLD children or attached by URL; refresh compares versions, snapshots changes, and Claude writes a change entry and the summary; `--extract` on request. Reuses snapshots, refs and aliases, refresh-everything, failure handling and the plugin command's Claude step. More to build, but the change log sits next to the VM it belongs to, and refreshing everything covers designs too.
-2. **ADs as ordinary ingest sources.** Paulo re-ingests the URL when he thinks it changed. Cheap, but nothing notices changes and there is no change log, which is the main goal.
+2. **ADs as ordinary ingest sources.** The user re-ingests the URL when they think it changed. Cheap, but nothing notices changes and there is no change log, which is the main goal.
 3. **A separate `brain-design` command.** Same behaviour as 1, but a second refresh loop to remember and duplicated snapshot and alias machinery.
 
-Paulo picked 1.
+The user picked 1.
 
-## Decisions made with Paulo
+## Decisions made with the user
 
 - Purpose: keep up with how a design changes; pull decisions and concepts out of it when needed.
 - Approach 1: designs are tracked by `brain-track`.
-- Usage, as shown to and accepted by Paulo:
+- Usage, as shown to and accepted by the user:
   - `/second-brain:brain-track <vm>` picks up the VM's ADs from its HLD items.
   - `/second-brain:brain-track <vm> --design <confluence-url>` attaches an AD that Jira does not link.
   - `/second-brain:brain-track <design> --extract` extracts decisions and concepts.
-  - The AD page shows its milestone, Confluence version, a Summary, a Changes log (newest first; date, versions, what changed) and links to the pages extracted from it. The sketch Paulo saw also named who made each change; `koda` cannot tell (see Constraints), so that is dropped (Claude's call, after the builder check).
+  - The AD page shows its milestone, Confluence version, a Summary, a Changes log (newest first; date, versions, what changed) and links to the pages extracted from it. The sketch the user saw also named who made each change; `koda` cannot tell (see Constraints), so that is dropped (Claude's call, after the builder check).
 - First sources: Confluence pages and HLD Jira descriptions.
 
 ## Design
@@ -99,10 +99,10 @@ A VM whose HLD disappears, closes or changes its deliverable drops out of that d
 
 ### Several designs, and how they relate
 
-A VM, or an initiative, often has several ADs: a general one and others for a sub-section, a component or one team's part. Each is simply its own design page, found through its own HLD (or attached with `--design`). How they relate varies too much to detect mechanically (Paulo: "It varies"), so relations come from two places:
+A VM, or an initiative, often has several ADs: a general one and others for a sub-section, a component or one team's part. Each is simply its own design page, found through its own HLD (or attached with `--design`). How they relate varies too much to detect mechanically (the user: "It varies"), so relations come from two places:
 
 - **Inferred by Claude** from the design's content when it writes the Summary: the AD says it details or extends another tracked design, links its Confluence page, or names it. Claude records it with `track-relate ... --inferred`, and the Summary says why in one cited line.
-- **Set by Paulo**: `/second-brain:brain-track <design> --part-of <other-design>` or `--related <other-design>`, and `--unrelate <other-design>` to remove a wrong one (inferred or not). A relation Paulo set or removed is never changed by inference again.
+- **Set by the user**: `/second-brain:brain-track <design> --part-of <other-design>` or `--related <other-design>`, and `--unrelate <other-design>` to remove a wrong one (inferred or not). A relation the user set or removed is never changed by inference again.
 
 Two kinds of relation: `part_of` (this design details a part of a more general one; at most one) and `related` (any number, symmetric). A relation may cross VMs and initiatives.
 
@@ -116,10 +116,10 @@ Common fields, plus:
 milestones: [../milestones/xy-m1-2-1-release-dashboard.md]
 initiatives: []                    # initiatives this design was attached to
 part_of: ../designs/release-management-ad.md        # optional
-part_of_inferred: true             # absent when Paulo set it
+part_of_inferred: true             # absent when the user set it
 related: [../designs/release-dashboard-ui-ad.md]    # optional
 related_inferred: [../designs/release-dashboard-ui-ad.md]   # the subset Claude inferred
-relations_pinned: [../designs/audit-log-ad.md]      # pairs Paulo set or removed; inference leaves them alone
+relations_pinned: [../designs/audit-log-ad.md]      # pairs the user set or removed; inference leaves them alone
 design_source: confluence          # confluence | jira
 confluence: "1234567"              # page id; confluence only
 confluence_url: https://example.atlassian.net/wiki/spaces/ARCH/pages/1234567
@@ -165,7 +165,7 @@ One entry per refresh that found changes, however many Confluence versions it sp
 - Confluence: `raw/confluence/<pageId>/<YYYY-MM-DD>.md` (the page title, URL, version and the markdown `content`) and `.json` (the `koda` JSON, plus the CQL `lastModified`). Jira-description designs reuse the HLD's existing `raw/jira/<KEY>/` snapshots.
 - **Images.** Downloaded on every fetch into a scratch directory, then stored content-addressed under `raw/confluence/<pageId>/images/<sha256-12>-<original-name>` (Jira: `raw/jira/<KEY>/images/...`), written once and never changed. The snapshot `.md` links each image by that relative path, so an Obsidian or markdown preview of the snapshot shows the diagrams. An unchanged image across versions is stored once; a changed one gets a new file, so every version keeps exactly the images it had. For Jira-description designs, the ADF converter renders a media node as a link to its stored image instead of `[image]` when the attachment was downloaded.
 - `content_sha256` covers the text and the image hashes, so a diagram-only change is a change: new snapshot and a change entry.
-- **Images that could not be downloaded** (permission, a failed attachment) stay as filename references in the snapshot, and the run prints `images missing: <design>: <N> (<koda warning>)`; the page is not failed. A later refresh that gets them writes a new snapshot, with a change entry `images now available, no change to the design` when nothing else changed. The plugin command tells Paulo once per run to run `koda tool atlassian auth login` when any were missing for lack of permission.
+- **Images that could not be downloaded** (permission, a failed attachment) stay as filename references in the snapshot, and the run prints `images missing: <design>: <N> (<koda warning>)`; the page is not failed. A later refresh that gets them writes a new snapshot, with a change entry `images now available, no change to the design` when nothing else changed. The plugin command tells the user once per run to run `koda tool atlassian auth login` when any were missing for lack of permission.
 - A new snapshot is written only when the content differs from the latest one; a version bump with identical content only updates `confluence_version` and `synced`. Same-day suffixes, immutability and "not ledger entries" as in tracking.
 - `content_sha256` hashes the snapshot's content (for Jira, the description), so the "needs" checks below compare content, not version numbers.
 

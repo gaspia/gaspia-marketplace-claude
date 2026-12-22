@@ -15,7 +15,7 @@ from okfmig.gitutil import (
     repo_location,
 )
 
-WEIRD = "Eval&Community/Chat with Architect - João.md"
+WEIRD = "Eval&Community/Chat with Mentor - Zoë.md"
 
 
 def _git(root: Path, *args: str) -> str:

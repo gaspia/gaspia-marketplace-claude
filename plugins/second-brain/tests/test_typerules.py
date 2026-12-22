@@ -28,7 +28,7 @@ def test_each_rule_kind() -> None:
     assert run(tag, "a.md", {}, {"meeting"})[0] == "meeting"
     assert run(tag, "a.md", {"tags": 5})[0] is None
     assert run(Rule("field", "Type", "meeting", "Meeting"), "a.md", {"Type": "Meeting"})[0] == "meeting"
-    assert run(Rule("filename", "^o2o ", "one-on-one"), "Work/o2o Batista.md", {})[0] == "one-on-one"
+    assert run(Rule("filename", "^o2o ", "one-on-one"), "Work/o2o Alex.md", {})[0] == "one-on-one"
 
 
 def test_unclassified() -> None:

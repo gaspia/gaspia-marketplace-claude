@@ -355,9 +355,9 @@ def test_task_similar_cli(setup: tuple[Path, Path, Path], capsys: pytest.Capture
 SYNC = "Sync 20261117.md"
 SYNC_RAW = "raw/vault/Sync%2020261117.md"
 SYNC_SUMMARY = "sources/2026-11-17-sync.md"
-FIRST_ACTION = "Paulo to write up the routing decision by Friday."
-REWORDED_ACTION = "Paulo to write up the Private Gateway routing decision by Friday."
-SECOND_ACTION = "Ana to send the deck to Paulo."
+FIRST_ACTION = "Sam to write up the routing decision by Friday."
+REWORDED_ACTION = "Sam to write up the Private Gateway routing decision by Friday."
+SECOND_ACTION = "Ana to send the deck to Sam."
 
 
 def _sync_note(first: str) -> str:
