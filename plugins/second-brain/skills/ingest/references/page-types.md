@@ -29,6 +29,7 @@ Read this before writing any page. The brain's `CLAUDE.md` schema section states
 | `initiative` | `initiatives/` | A Jira initiative the team contributes to. Created only by `track`. |
 | `milestone` | `milestones/` | A Jira value milestone. Created only by `track`. |
 | `area` | `areas/` | An ongoing responsibility with no end (a team, a domain, a practice). |
+| `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as an ODC service. |
 | `person` | `people/` | One person. Filename is their name (`david-santos.md`). |
 | `decision` | `decisions/` | One decision, ADR style. |
 | `source` | `sources/` | The summary of one ingested source. Path given by `next`. |
@@ -94,7 +95,19 @@ Created only by `track`, never by ingest. Same rules as initiative. Frame sectio
 
 ### area
 
-Sections: `## Scope`, `## Projects`, `## People`.
+Sections: `## Scope`, `## Projects`, `## People`, `## Assets`.
+
+### asset
+
+A long-lived resource that typically outlives projects and teams, such as an ODC service.
+
+Frontmatter adds `subtype` (required; `odc-service` is a microservice with a GitHub repo, a Backstage entry and an owner team) with a matching tag, and optional `repo` (GitHub URL) and `backstage` (catalog entry URL), filled only from a source or the user, never guessed.
+
+Sections, in order: a short description (no heading), `## Purpose`, `## How it works`, `## Dependencies`, `## Owner`, `## Projects`, `## People`, `## Decisions`, `## Changes`, managed `## Used by`, managed `## Bundle`, then `# Citations`. Omit empty ones.
+
+`## Owner` links one team in `areas/`, never a value stream, and is required for `odc-service`. Whoever writes an asset's `## Owner` keeps the owner area's `## Assets` in sync.
+
+Ingest may create and edit asset pages, but never `## How it works`, `## Changes` or the managed blocks, which `/second-brain:brain-asset` owns.
 
 ### person
 

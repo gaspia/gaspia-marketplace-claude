@@ -16,9 +16,10 @@ MANAGED = {
     "initiative": (("Status", "status"), ("Value milestones", "value-milestones"), ("Designs", "designs")),
     "milestone": (("Status", "status"), ("Contributions", "contributions"), ("Design work", "design-work")),
     "design": (("Source", "source"), ("Related designs", "related"), ("Extracted", "extracted")),
+    "asset": (("Used by", "used-by"), ("Bundle", "bundle")),
 }
 
-_FRAMES = {"initiative": INITIATIVE_FRAME, "milestone": MILESTONE_FRAME, "design": DESIGN_FRAME}
+_FRAMES = {"initiative": INITIATIVE_FRAME, "milestone": MILESTONE_FRAME, "design": DESIGN_FRAME, "asset": ()}
 _HEADING = re.compile(r"^(#{1,2}) +(.+?)[ \t]*$", re.MULTILINE)
 _ALIAS = re.compile(r"^(?:[A-Z]{1,5}-)?M\d+(?:\.\d+)*")
 _PROJECT_PREFIX = "R&D - "

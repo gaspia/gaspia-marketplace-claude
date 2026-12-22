@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from assetfix import set_okf_bundles, two_asset_pages, write_hand_page
 from confluencefake import FakeConfluence
 from jirafake import FakeFetcher
 from okfmig import braincli
@@ -592,3 +593,93 @@ def test_cli_track_value_error_refused_exit_1(
     monkeypatch.setattr(braincli, "track", broken)
     assert _track(str(tbrain), "ABC-10") == 1
     assert capsys.readouterr().err.strip() == "refused: tasks.json: unreadable"
+
+
+def test_asset_cli_import(
+    brain: Path, okf, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(braincli, "ASSET_CACHE_ROOT", okf.cache)
+    set_okf_bundles(brain, okf.checkout)
+    write_hand_page(brain, "assets/example-service.md")
+    assert main(["asset", str(brain), "example-service", "--bundle", "example-service", "--today", "2026-12-15"]) == 0
+    out = capsys.readouterr().out
+    assert "imported assets/example-service.md" in out and "needs summary: assets/example-service.md" in out
+    assert out.splitlines()[-1] == "0 created, 1 imported, 0 updated, 0 unchanged"
+
+
+def test_asset_cli_refuses_unset_setting(brain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write_hand_page(brain, "assets/example-service.md")
+    assert main(["asset", str(brain), "example-service", "--bundle", "example-service"]) == 1
+    assert "refused: assets.okf_bundles is not set" in capsys.readouterr().err
+
+
+def test_asset_cli_refuses_unlinked_page(brain: Path, okf, capsys: pytest.CaptureFixture[str]) -> None:
+    set_okf_bundles(brain, okf.checkout)
+    write_hand_page(brain, "assets/example-service.md")
+    assert main(["asset", str(brain), "example-service"]) == 1
+    assert "refused: assets/example-service.md is not linked to a bundle; pass --bundle" in capsys.readouterr().err
+
+
+def test_asset_cli_prints_adopt_candidates(
+    brain: Path, okf, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(braincli, "ASSET_CACHE_ROOT", okf.cache)
+    set_okf_bundles(brain, okf.checkout)
+    write_hand_page(brain, "assets/example-svc.md", "Example Service")
+    assert main(["asset", str(brain), "example-service", "--bundle", "example-service"]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "adopt? example-service"
+    assert lines[1].split() == [lines[1].split()[0], "assets/example-svc.md", "Example", "Service"]
+
+
+def test_asset_framed_cli(
+    brain: Path, okf, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(braincli, "ASSET_CACHE_ROOT", okf.cache)
+    set_okf_bundles(brain, okf.checkout)
+    write_hand_page(brain, "assets/example-service.md")
+    assert main(["asset", str(brain), "example-service", "--bundle", "example-service"]) == 0
+    capsys.readouterr()
+    assert main(["asset-framed", str(brain), "example-service"]) == 0
+    assert capsys.readouterr().out == "framed assets/example-service.md\n"
+    assert main(["asset-framed", str(brain), "nope"]) == 1
+    assert "refused: " in capsys.readouterr().err
+
+
+def test_asset_relate_cli(brain: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    two_asset_pages(brain)
+    assert main(["asset-relate", str(brain), "a", "--depends-on", "b"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["related assets/a.md", "related assets/b.md"]
+    assert main(["asset-relate", str(brain), "a", "--undepend", "b"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["related assets/a.md", "related assets/b.md"]
+
+
+def test_asset_relate_cli_needs_one_direction(brain: Path) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["asset-relate", str(brain), "a"])
+    assert exc.value.code == 2
+
+
+def test_adopt_and_create_are_exclusive(brain: Path) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["asset", str(brain), "x", "--bundle", "b", "--adopt", "assets/a.md", "--create"])
+    assert exc.value.code == 2
+
+
+def test_asset_cli_reports_a_failed_page_and_goes_on(
+    brain: Path, okf, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(braincli, "ASSET_CACHE_ROOT", okf.cache)
+    set_okf_bundles(brain, okf.checkout)
+    okf.add_bundle("other-service")
+    write_hand_page(brain, "assets/a.md", "A", "https://github.com/example-org/example-service")
+    write_hand_page(brain, "assets/b.md", "B", "https://github.com/example-org/other-service")
+    assert main(["asset", str(brain), "A", "--bundle", "example-service", "--today", "2026-12-15"]) == 0
+    assert main(["asset", str(brain), "B", "--bundle", "other-service", "--today", "2026-12-15"]) == 0
+    page = brain / "assets/a.md"
+    page.write_text(page.read_text() + "\n<!-- okf-track:bundle -->\n")
+    capsys.readouterr()
+    assert main(["asset", str(brain), "--today", "2026-12-16"]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert "unchanged assets/b.md" in out
+    assert "failed: assets/a.md: duplicate markers for bundle" in out

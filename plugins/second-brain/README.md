@@ -70,6 +70,7 @@ Due today (1)
 - git. The brain must be a git repo (or a folder inside one).
 - Optional: [Obsidian](https://obsidian.md). Open the brain folder as a vault to get a graph view, backlinks and click-through browsing. Without it the brain reads fine in any editor or on GitHub.
 - Optional, for `/second-brain:brain-track` only: the `koda` CLI signed in to Jira (and Confluence, for designs).
+- Optional, for `/second-brain:brain-asset` only: a local checkout of okf-bundles, where you generate the asset's bundle with the `okf-operations` plugin.
 
 ## Quick start
 
@@ -111,6 +112,7 @@ That's it. From here on, the [typical week](#a-typical-week) is all you need.
 - **When you finish, postpone or hand off something**, close it with `/second-brain:brain-task` (`done`, `defer --until`, `delegate --to`, `drop`).
 - **When a term keeps coming up**, run `/second-brain:new-concept <name>`. Claude gathers what the brain already knows, searches further only if needed, and links the concept from the pages that mention it.
 - **If you follow Jira initiatives**, run `/second-brain:brain-track` now and then to refresh their pages and see what changed in their [designs](#tracking-designs).
+- **If you work on services**, run `/second-brain:brain-asset` after regenerating their bundles to see what changed in the code (see [Importing assets](#importing-assets)).
 
 ## Commands
 
@@ -123,6 +125,7 @@ That's it. From here on, the [typical week](#a-typical-week) is all you need.
 | `/second-brain:brain-task` | Closing, postponing, handing off or dropping one task. Takes the task id, or its text. | `/second-brain:brain-task defer 3f9a1c2e --until 2026-12-12` |
 | `/second-brain:new-concept` | A term deserves its own page, or an existing concept needs more sources. | `/second-brain:new-concept Retry Budget` |
 | `/second-brain:brain-track` | Following a Jira initiative or value milestone and its architecture designs. With no argument, refreshes everything tracked. | `/second-brain:brain-track ABC-1 --alias checkout` |
+| `/second-brain:brain-asset` | Importing a service's OKF bundle (generated from its code) onto its asset page, creating the page if needed. With no argument, refreshes every linked asset. | `/second-brain:brain-asset example-service --bundle Example.Service` |
 | *(no command)* `okf-migrate` | You have an existing Obsidian vault you want to use as a brain, or `validate` reports pages that aren't in the brain's format. Ask Claude: "migrate my vault to OKF". | "migrate ~/vault to OKF" |
 
 ## Tracking designs
@@ -156,6 +159,25 @@ A design can be referred to by its title, file name, alias, Confluence page id o
 
 **Extraction, only when you ask.** `/second-brain:brain-track <design> --extract` has Claude read the latest version, find the decisions the design states as made and the concepts it relies on, check them for duplicates and show you a review (per `review.mode`) before writing any page. Each page cites the design version and the design page lists it under `## Extracted`. Run it again after the design changes: Claude works from what changed, updates the pages and marks a reversed or dropped decision as superseded instead of deleting it. Extraction never creates tasks.
 
+## Importing assets
+
+An asset page (`assets/`) describes a long-lived resource such as an ODC service: what it is for, who owns it, the projects and people around it. `/second-brain:brain-asset` adds how it works, from an OKF bundle that okf-bundles generates from the service's code.
+
+- **What an asset page holds.** A short description, `## Purpose` and `## Owner` (from the repo's README and Backstage `catalog-info.yaml`), a cited `## How it works` (components and data flow, entry points, owned data, external dependencies, architecture rules, and links into the bundle), `## Dependencies` on other assets (mirrored as `## Used by` on theirs), a `## Changes` log (newest first: date, code commits, what changed in the asset), and a `## Bundle` block linking the imported bundle, its code commit and how many gaps and drift points it reports.
+- **Generate the bundle first.** In your local okf-bundles checkout, add the service's repo and run `/okf-operations:bootstrap <repo>`. Then set `assets.okf_bundles` in `.okf/brain.yaml` to the checkout's path. A bundle whose last docs run did not succeed is not imported.
+- **First import.** `/second-brain:brain-asset example-service --bundle Example.Service` links the page to the bundle `docs/bundles/Example.Service/` and imports it. If there is no page yet, it creates one from the repo's README and catalog file, asking you first when a similar asset page already exists (adopt it or create a new one). Claude then writes the catalog half, How it works and Dependencies, and shows you a review per `review.mode`.
+- **Refreshing.** After regenerating a bundle, `/second-brain:brain-asset` (every linked asset) or `/second-brain:brain-asset example-service` (one) keeps a new copy when the bundle changed and has Claude write the change entry, for example:
+
+  ```markdown
+  - 2026-12-09, code 3f9a1c2 → 7b1d0e4: added the GET /widgets/{id}/history endpoint;
+    now consumes Example Events for cache resets. [4]
+  ```
+
+  A run that only re-verified the bundle against a newer commit makes no new copy and no change entry.
+- **The snapshot folder.** Each changed bundle is kept as an untouched full copy under `raw/okf-bundles/<bundle>/<YYYY-MM-DD>/` (a second one the same day gets `-2`), and a created page's README and catalog file under `raw/github/<owner>/<repo>/<YYYY-MM-DD>/`. Relative links inside a copy keep working, so you can open any version later. If the bundle pages crowd Obsidian's search and graph, add `raw/okf-bundles/` to Obsidian's Excluded files (Settings, Files and links).
+- **Dependencies.** Claude records the dependencies the bundle shows (marked inferred). `/second-brain:brain-asset example-service --depends-on example-gateway` or `--undepend example-gateway` sets or removes one by hand; a pair you set or remove is never changed by Claude again.
+- **Who reads what.** Coding agents working on the service read the bundle itself, in okf-bundles or the snapshot; the asset page is for you and links into it.
+
 ## Settings
 
 Settings live in `<brain>/.okf/brain.yaml`, created by `/second-brain:brain-init`. Edit and commit them like any other file.
@@ -173,6 +195,7 @@ Settings live in `<brain>/.okf/brain.yaml`, created by `/second-brain:brain-init
 | `tracking.project_teams` | `{}` | `PROJECT_KEY: Team name`, when a Jira project's name is not the team's. |
 | `tracking.closed_statuses` | `[Discarded, Cancelled, "Won't Do"]` | Jira statuses treated as closed. |
 | `tracking.jira_base_url` | `""` | Your Jira site (`https://your-site.atlassian.net`), to turn Jira keys into links. |
+| `assets.okf_bundles` | `""` | Path to a local okf-bundles checkout, used to import asset bundles. Used by `/second-brain:brain-asset`. |
 
 The brain's `CLAUDE.md` holds the page rules Claude follows. You can add your own conventions above the generated section; for example, a `## Concept sources` section tells `/second-brain:new-concept` where to search.
 
@@ -198,6 +221,8 @@ The brain's `CLAUDE.md` holds the page rules Claude follows. You can add your ow
 **`validate` reports errors on notes you wrote before.** Those notes aren't in the brain's format yet. Ask Claude to "migrate my brain to OKF" (`okf-migrate`), commit, then ingest.
 
 **`/second-brain:brain-track` fails with an authentication error.** Run `koda tool atlassian auth status` and sign in.
+
+**`refused: assets.okf_bundles is not set` from `/second-brain:brain-asset`.** Set `assets.okf_bundles` in `<brain>/.okf/brain.yaml` to your okf-bundles checkout, and generate the bundle there with `/okf-operations:bootstrap <repo>` first.
 
 **`images missing:` after `/second-brain:brain-track`.** The design's diagrams could not be downloaded, usually for lack of the Confluence attachment permission. Run `koda tool atlassian auth login` once and refresh again.
 
@@ -226,3 +251,7 @@ The commands are thin wrappers: each one runs `scripts/okf_brain.py` (or a skill
 `track` adds Jira-tracked `initiative` and `milestone` pages (folders `initiatives/` and `milestones/`). `okf_brain.py track <brain> [<KEY | alias>] [--alias NAME] [--all-milestones]` reads Jira through `koda tool jira`, writes immutable snapshots under `raw/jira/<KEY>/`, and keeps managed blocks (status, value milestones, contributions, design work) between `okf-track` markers; with no reference it refreshes everything tracked. Milestone pages are created for value milestones where a team in `tracking.teams` has an open epic, or for all with `--all-milestones`. Set `tracking.jira_base_url` to link Jira keys and record `jira_url` on each page; while it is empty, keys are written as plain text. Existing `project` pages for the same initiative or milestone can be adopted instead of duplicated (`--adopt KEY=PAGE`, `--no-adopt KEY`). Claude writes the frame sections (North Star, Problem, Outcomes and so on) as a cited distillation of the Jira description, then `track-framed` records it. `/second-brain:brain-track [<ref>]` runs the whole flow.
 
 Designs add `design` pages (folder `designs/`): `track` finds them through each milestone's `HLD` items (`--design URL` and `--no-design DESIGN` attach and detach one by hand), fetches Confluence pages with `koda tool confluence get` and their images, and writes immutable snapshots under `raw/confluence/<pageId>/` (images under `images/`, content-addressed). It prints `needs summary:` and `needs change entry:` for Claude, who writes the Summary and the change entry and runs `track-framed`; `track-relate <brain> <design> (--part-of D | --related D | --unrelate D) [--inferred]` records relations; `track <brain> <design> --extract` prints `extract:` for Claude, who writes the decision and concept pages and runs `track-extracted <brain> <design> <page>...`.
+
+### Assets
+
+`asset` pages (folder `assets/`) link to OKF bundles generated by okf-bundles in the checkout set by `assets.okf_bundles`. `bundle.py` reads and checks a bundle (`overview.md`, `index.md`, `.okf-docs/source.json`, a succeeded `status.json`), hashes it (leaving out what every docs run moves) and writes immutable snapshots under `raw/okf-bundles/<bundle>/<YYYY-MM-DD>[-N]/`, plus catalog snapshots of the repo's `README.md` and `catalog-info.yaml` from the okf-docs clone cache. `assetpage.py` resolves asset refs (title, stem, alias, `repo` URL) and renders the managed `## Used by` and `## Bundle` blocks and the script's change entries. `assettrack.py` runs the import: `okf_brain.py asset <brain> [<asset>] [--bundle NAME] [--adopt PAGE | --create]` links, creates, adopts or refreshes pages and prints `needs catalog:`, `needs summary:` and `needs change entry:` for Claude; `asset-framed <brain> <asset>` records How it works and the change log as written; `asset-relate <brain> <asset> (--depends-on A | --undepend A) [--inferred]` writes `depends_on` and re-renders `## Used by`. `/second-brain:brain-asset [<asset>]` runs the whole flow.

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from okfmig import brain
 from okfmig.brain import BrainSettings, init_brain, load_settings, outer_vault
+from okfmig.ingest import similar_pages
 from okfmig.typerules import load
 
 Files = dict[str, str | bytes]
@@ -92,7 +93,7 @@ def test_init_merges_existing(tmp_path: Path) -> None:
     assert claude.startswith(f"# Mine\nkeep me\n\n{brain.MARKER_START}\n")
     cfg = load(root / ".okf" / "types.yaml")
     assert [r.pattern for r in cfg.rules][:2] == ["notes/**", "concepts/**"]
-    assert len(cfg.rules) == 10 and cfg.exclude == ["raw/**"]
+    assert len(cfg.rules) == 11 and cfg.exclude == ["raw/**"]
     snapshot = {p: p.read_bytes() for p in (root / "CLAUDE.md", root / ".okf" / "types.yaml")}
     assert init_brain(root) == []
     assert all(p.read_bytes() == data for p, data in snapshot.items())
@@ -220,3 +221,36 @@ def test_init_creates_designs_folder(tmp_path: Path) -> None:
     init_brain(tmp_path / "b")
     assert (tmp_path / "b" / "designs").is_dir()
     assert "`designs/`" in (tmp_path / "b" / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+def test_init_creates_assets_folder_and_rule(tmp_path: Path) -> None:
+    init_brain(tmp_path / "b")
+    assert (tmp_path / "b" / "assets").is_dir()
+    assert "assets/**" in (tmp_path / "b" / ".okf" / "types.yaml").read_text(encoding="utf-8")
+    assert "`assets/`" in (tmp_path / "b" / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+def test_init_appends_assets_setting_once(tmp_path: Path) -> None:
+    brain = _settings(tmp_path / "b", "review:\n  mode: batch\n")
+    assert ".okf/brain.yaml" in init_brain(brain)
+    assert ".okf/brain.yaml" not in init_brain(brain)
+    assert load_settings(brain).assets_okf_bundles == ""
+
+
+def test_assets_okf_bundles_setting(tmp_path: Path) -> None:
+    brain = _settings(tmp_path / "b", 'assets:\n  okf_bundles: "/src/okf-bundles"\n')
+    assert load_settings(brain).assets_okf_bundles == "/src/okf-bundles"
+
+
+def test_assets_okf_bundles_must_be_a_string(tmp_path: Path) -> None:
+    brain = _settings(tmp_path / "b", "assets:\n  okf_bundles: [1]\n")
+    with pytest.raises(ValueError, match=r"assets\.okf_bundles"):
+        load_settings(brain)
+
+
+def test_similar_finds_assets(tmp_path: Path) -> None:
+    init_brain(tmp_path / "b")
+    (tmp_path / "b" / "assets" / "example-service.md").write_text(
+        "---\ntype: asset\ntitle: Example Service\n---\n", encoding="utf-8"
+    )
+    assert similar_pages(tmp_path / "b", "Example Service")[0][0] == "assets/example-service.md"

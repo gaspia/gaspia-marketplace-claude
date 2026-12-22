@@ -7,8 +7,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from okfmig import gitutil
+from okfmig.assettrack import AssetOptions, mark_asset_framed, relate_assets, run_assets
 from okfmig.brain import init_brain, load_settings, outer_vault
 from okfmig.brainvalidate import validate_brain
+from okfmig.bundle import CACHE_ROOT
 from okfmig.confluence import ConfluenceFetcher, KodaConfluence
 from okfmig.designtrack import mark_design_framed, mark_extracted, relate, resolve_design
 from okfmig.ingest import BatchError, complete_batch, similar_pages
@@ -29,6 +31,7 @@ from okfmig.tracking import TrackError, TrackOptions, TrackResult, mark_framed, 
 
 FETCHER_FACTORY: Callable[[], Fetcher] = KodaFetcher
 CONFLUENCE_FACTORY: Callable[[], ConfluenceFetcher] = KodaConfluence
+ASSET_CACHE_ROOT = CACHE_ROOT
 
 COMMANDS = {
     "init": "Create or update the brain layout, settings, type rules and schema",
@@ -44,6 +47,9 @@ COMMANDS = {
     "track-relate": "Relate designs: part of, related, or remove a relation",
     "track-extracted": "Record that decisions and concepts were extracted from a design's latest snapshot",
     "track-framed": "Mark a tracked page's frame, or a design's summary and change log, as written",
+    "asset": "Link asset pages to OKF bundles and import or refresh them",
+    "asset-framed": "Mark an asset's How it works and change log as written",
+    "asset-relate": "Record or remove a dependency between asset pages",
 }
 
 
@@ -97,7 +103,20 @@ def _build_parser() -> argparse.ArgumentParser:
     how.add_argument("--related", metavar="DESIGN", help="this design is related to DESIGN")
     how.add_argument("--unrelate", metavar="DESIGN", help="remove any relation to DESIGN")
     parsers["track-relate"].add_argument("--inferred", action="store_true", help="mark the relation as inferred")
-    for name in ("snapshot", "done", "today", "task", "track", "track-extracted"):
+    parsers["asset"].add_argument(
+        "ref", nargs="?", help="asset page (title, alias, repo URL or path); default: all linked"
+    )
+    parsers["asset"].add_argument("--bundle", metavar="NAME", help="link the asset to this bundle (needs a ref)")
+    choice = parsers["asset"].add_mutually_exclusive_group()
+    choice.add_argument("--adopt", metavar="PAGE", help="adopt this existing asset page for the ref")
+    choice.add_argument("--create", action="store_true", help="create a new page for the ref, adopting nothing")
+    parsers["asset-framed"].add_argument("ref", help="asset page (title, alias, repo URL or path)")
+    parsers["asset-relate"].add_argument("ref", help="asset page (title, alias, repo URL or path)")
+    direction = parsers["asset-relate"].add_mutually_exclusive_group(required=True)
+    direction.add_argument("--depends-on", metavar="ASSET", help="this asset depends on ASSET")
+    direction.add_argument("--undepend", metavar="ASSET", help="remove the dependency on ASSET")
+    parsers["asset-relate"].add_argument("--inferred", action="store_true", help="mark the dependency as inferred")
+    for name in ("snapshot", "done", "today", "task", "track", "track-extracted", "asset"):
         parsers[name].add_argument(
             "--today", type=date.fromisoformat, default=None, help="as-of date, YYYY-MM-DD (default: today)"
         )
@@ -344,6 +363,58 @@ def _track_relate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _asset(args: argparse.Namespace) -> int:
+    options = AssetOptions(bundle=args.bundle, adopt=args.adopt, create=args.create)
+    try:
+        settings = load_settings(args.brain)
+        result = run_assets(args.brain, args.ref, settings, _today(args), options, ASSET_CACHE_ROOT)
+    except (TrackError, ValueError) as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if result.adopt_needed:
+        print(f"adopt? {args.ref}")
+        for path, title, score in result.adopt_needed:
+            print(f"  {score:.2f}  {path}  {title}")
+        return 1
+    for line in result.lines:
+        print(line)
+    for prefix, entries in (
+        ("needs catalog", result.needs_catalog),
+        ("needs summary", result.needs_summary),
+        ("needs change entry", result.needs_change),
+        ("failed", result.failed),
+    ):
+        for entry in entries:
+            print(f"{prefix}: {entry}")
+    counts = {word: sum(line.startswith(f"{word} ") for line in result.lines) for word in _ASSET_COUNTED}
+    print(", ".join(f"{n} {word}" for word, n in counts.items()))
+    return 1 if result.failed else 0
+
+
+_ASSET_COUNTED = ("created", "imported", "updated", "unchanged")
+
+
+def _asset_framed(args: argparse.Namespace) -> int:
+    try:
+        path = mark_asset_framed(args.brain, args.ref)
+    except (TrackError, ValueError) as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    print(f"framed {path}")
+    return 0
+
+
+def _asset_relate(args: argparse.Namespace) -> int:
+    how, other = ("depends_on", args.depends_on) if args.depends_on else ("undepend", args.undepend)
+    try:
+        changed = relate_assets(args.brain, args.ref, other, how, args.inferred)
+    except (TrackError, ValueError) as exc:
+        raise _Exit(1, f"refused: {exc}") from exc
+    for path in changed:
+        print(f"related {path}")
+    return 0
+
+
 HANDLERS = {
     "init": _init,
     "snapshot": _snapshot,
@@ -358,6 +429,9 @@ HANDLERS = {
     "track-extracted": _track_extracted,
     "track-framed": _track_framed,
     "track-relate": _track_relate,
+    "asset": _asset,
+    "asset-framed": _asset_framed,
+    "asset-relate": _asset_relate,
 }
 
 
