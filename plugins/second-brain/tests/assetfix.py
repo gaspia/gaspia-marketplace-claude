@@ -91,8 +91,8 @@ def write_hand_page(
     page = brain / rel
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(
-        f"---\ntype: asset\nsubtype: odc-service\ntitle: {title}\ndescription: {title} takes orders.\n"
-        f"tags: [odc-service]\nrepo: {repo}\n---\n\n"
+        f"---\ntype: asset\nsubtype: service\ntitle: {title}\ndescription: {title} takes orders.\n"
+        f"tags: [service]\nrepo: {repo}\n---\n\n"
         f"{title} takes orders [1].\n\n## Purpose\n\nTakes orders [1].\n\n## Owner\n\n- Team X [1].\n\n"
         f"# Citations\n\n1. [{title} notes](../raw/notes/{stem}.md)\n",
         encoding="utf-8",

@@ -101,7 +101,7 @@ assets:
 
 `load_settings` reads `assets.okf_bundles` as a string (`None` means `""`), else `ValueError(f"{path}: assets.okf_bundles {value!r} must be a path string")`; it is stored stripped, with `~` left for the caller to expand. `_append_assets` adds the block only when the file has no `assets` key, preserving the file's line endings (same shape as `_append_tracking`).
 
-Docs text: in `schema.md` and `page-types.md`, the type row is `| asset | assets/ | A long-lived resource that typically outlives projects and teams, such as an ODC service. |`. `### asset` states: frontmatter `subtype` (required; `odc-service` is a microservice with a GitHub repo, a Backstage entry and an owner team) with a matching tag, optional `repo` and `backstage` filled only from a source or the user; the section order from Global Constraints; `## Owner` links one team in `areas/`, never a value stream, required for `odc-service`; whoever writes `## Owner` keeps the owner area's `## Assets` in sync; ingest may create and edit asset pages but never `## How it works`, `## Changes` or the managed blocks, which `/second-brain:brain-asset` owns. `### area` sections become `## Scope`, `## Projects`, `## People`, `## Assets`.
+Docs text: in `schema.md` and `page-types.md`, the type row is `| asset | assets/ | A long-lived resource that typically outlives projects and teams, such as a microservice. |`. `### asset` states: frontmatter `subtype` (required; `service` is a microservice with a GitHub repo, a Backstage entry and an owner team) with a matching tag, optional `repo` and `backstage` filled only from a source or the user; the section order from Global Constraints; `## Owner` links one team in `areas/`, never a value stream, required for `service`; whoever writes `## Owner` keeps the owner area's `## Assets` in sync; ingest may create and edit asset pages but never `## How it works`, `## Changes` or the managed blocks, which `/second-brain:brain-asset` owns. `### area` sections become `## Scope`, `## Projects`, `## People`, `## Assets`.
 
 - [ ] **Step 4: Run the full suite**
 
@@ -243,7 +243,7 @@ git commit -m "feat(second-brain): read, hash and snapshot OKF bundles"
 
 ```python
 HAND = (
-    "---\ntype: asset\nsubtype: odc-service\ntitle: Example Service\naliases: [ES]\n"
+    "---\ntype: asset\nsubtype: service\ntitle: Example Service\naliases: [ES]\n"
     "repo: https://github.com/example-org/example-service\n---\n\n"
     "Intro [1].\n\n## Purpose\n\nDoes things [1].\n\n## Owner\n\n- Team X [1].\n\n# Citations\n\n1. [R](../raw/r.md)\n"
 )
@@ -535,7 +535,7 @@ git commit -m "feat(second-brain): asset, asset-framed and asset-relate commands
 
 Rules, exact messages:
 - `<path>: an asset page needs a subtype` (error) when `subtype` is missing or empty.
-- `<path>: ## Owner is missing` (warning) when `subtype` is `odc-service` and the body has no `## Owner`.
+- `<path>: ## Owner is missing` (warning) when `subtype` is `service` and the body has no `## Owner`.
 - `<path>: bundle_snapshot <value> is not an existing file under raw/` (error) when `okf_bundle` is set and `bundle_snapshot` is missing or does not resolve (`_resource_ok`).
 - `<path>: depends_on <href> is not an asset page` (error).
 - `bundle <name> is linked from <a> and <b>` (error).
@@ -549,7 +549,7 @@ def test_asset_needs_subtype(brain):
     assert "assets/x.md: an asset page needs a subtype" in validate_brain(brain).errors
 
 def test_odc_service_without_owner_warns(brain):
-    write(brain, "assets/x.md", "---\ntype: asset\nsubtype: odc-service\ntitle: X\ndescription: X.\ntags: [odc-service]\n---\n\nX.\n")
+    write(brain, "assets/x.md", "---\ntype: asset\nsubtype: service\ntitle: X\ndescription: X.\ntags: [service]\n---\n\nX.\n")
     assert "assets/x.md: ## Owner is missing" in validate_brain(brain).warnings
 
 def test_bundle_linked_twice(brain, okf):

@@ -292,10 +292,10 @@ def test_merge_same_as_rewording():
     existing = _task(id="aaaaaaaa", text="Write up the routing decision")
     store = _store(existing)
     batch = Batch("b001", [BatchItem("vault:Two.md", "raw/vault/Two.md", "new", None, "sources/2026-11-17-two.md")])
-    entry = _entry(origin="vault:Two.md", text="Write up the Private Gateway routing decision", same_as="aaaaaaaa")
+    entry = _entry(origin="vault:Two.md", text="Write up the API Gateway routing decision", same_as="aaaaaaaa")
     merge_batch_tasks(store, batch, [entry], SETTINGS, TODAY)
     assert list(store.tasks) == ["aaaaaaaa"]
-    assert store.tasks["aaaaaaaa"].text == "Write up the Private Gateway routing decision"
+    assert store.tasks["aaaaaaaa"].text == "Write up the API Gateway routing decision"
     assert [s.origin for s in store.tasks["aaaaaaaa"].sources] == ["v:a.md", "vault:Two.md"]
 
 

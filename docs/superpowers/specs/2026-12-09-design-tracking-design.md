@@ -5,7 +5,7 @@ Builds on: `2026-11-20-initiative-tracking-design.md` (initiative and milestone 
 
 ## Intent
 
-The user tracks the value milestones (VMs) their team contributes to. Each VM's cross-team "how" lives in a High-Level Architecture document, which Shapers calls an Architecture Design (AD). Today the brain only lists the VM's HLD Jira item (key, summary, status) under `## Design work`; the design itself is never read.
+The user tracks the value milestones (VMs) their team contributes to. Each VM's cross-team "how" lives in a High-Level Architecture document, here called an Architecture Design (AD). Today the brain only lists the VM's HLD Jira item (key, summary, status) under `## Design work`; the design itself is never read.
 
 ADs keep changing while a VM is shaped and built: options are dropped, assets and teams are added, decisions are reversed. The user wants to **keep up with how a design changes** without re-reading it, and, **when they ask**, pull the decisions and concepts it contains into the brain's existing decision and concept pages.
 
@@ -25,7 +25,7 @@ ADs keep changing while a VM is shaped and built: options are dropped, assets an
 - Technical Designs, Experience Designs and Threat Models (the same machinery could take them later).
 - Tasks from ADs: extraction creates no tasks.
 - Writing back to Confluence or Jira.
-- Reviewing or scoring the design (that is Shapers' `/review-ad`).
+- Reviewing or scoring the design (that is the job of a separate design review tool).
 
 ## Anti-goals (failure even if it "works")
 
@@ -39,10 +39,10 @@ ADs keep changing while a VM is shaped and built: options are dropped, assets an
 - Same stack and rules as tracking: Python via `uv`, the `okfmig` package, `koda` as the only Atlassian client, atomic writes per page, the script never commits.
 - `koda tool confluence get <id|url> --json` returns `{pageId, spaceKey, title, url, version, content, warnings}`, with `content` as markdown. It does not return who made the version or when.
 - `koda tool confluence search --cql "<CQL>" --json` returns results with `author` and `lastModified`; `id = <pageId>` finds one page. `author` is the page's **creator**, not its last editor (checked against pages the user last modified but did not create), and `koda` exposes no last editor. So the brain records when a page was last modified, never who changed it.
-- The HLD's design link is Jira's "Link to deliverable" field, `customfield_15827` (the first http(s) URL in it), as in Shapers' `jira-design-source.mjs`. The HLD issue type is named `HLD`.
+- The HLD's design link is Jira's "Link to deliverable" field, `customfield_15827` (the first http(s) URL in it). The HLD issue type is named `HLD`.
 - `koda tool confluence get <id> --out <dir>` downloads the page's attachment images and points the markdown at the saved files. Without the Confluence attachment permission it downloads nothing, keeps `![name](name.png)` references and puts `could not download N image(s) (missing Confluence attachment permission)` in `warnings` (seen on a real AD whose three diagrams are PNG attachments). The fix is a one-time `koda tool atlassian auth login`.
 - `koda tool jira workitem attachment download <KEY> [--id ID ...] --out <dir>` downloads an issue's attachments, for images in an HLD description.
-- An HLD with no deliverable link but with a description is itself the design (Shapers imports its description as the AD).
+- An HLD with no deliverable link but with a description is itself the design (its description is taken as the AD).
 
 ## Approaches considered
 

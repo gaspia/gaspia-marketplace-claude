@@ -11,7 +11,7 @@ This design adds two tracked page types to the second-brain plugin, `initiative`
 
 The why, in the user's words: "these are initiatives the team contributes to and I want to ensure a well-structured tracking capability". The user is a tracker, not the author: the framing is mirrored from the source, not graded or rewritten.
 
-The format reuses the initiative frame of the shapers workspace repo (`.claude/templates/initiative-template.md`): North Star, Problem, Outcomes, Success Metrics, Context, Use Cases, with a fixed wording for an empty section. The VM frame follows the headings real VMs use in Jira (Problem Statement, Outcomes, Main Use Cases / JTBDs, Success Metrics).
+The format reuses a common initiative frame: North Star, Problem, Outcomes, Success Metrics, Context, Use Cases, with a fixed wording for an empty section. The VM frame follows the headings real VMs use in Jira (Problem Statement, Outcomes, Main Use Cases / JTBDs, Success Metrics).
 
 ## Goals
 
@@ -27,7 +27,7 @@ The format reuses the initiative frame of the shapers workspace repo (`.claude/t
 - Progress inside an epic (stories done out of total, story points, dates). Deferred by the user; the design leaves room for it.
 - ProductBoard import. Jira is the system of record for this tracking; ProductBoard may come later.
 - Writing anything back to Jira.
-- Grading the frame with the shapers review rubric. The user does not author these initiatives.
+- Grading the frame with a review rubric. The user does not author these initiatives.
 - Running on a schedule. Refresh happens when the user asks.
 
 ## Anti-goals (failure even if it "works")
@@ -68,7 +68,7 @@ Initiative  ABC-1       issuetype "Initiative"        status Definition
 
 - **A. Script mirrors Jira, Claude writes the frame (chosen).** A `track` command fetches with `koda`, writes dated snapshots and rewrites only marked blocks on each page. Claude writes the frame sections from the snapshot, on first import and when the description changes. Refresh is fast, deterministic and cannot mis-copy a status.
 - **B. Everything through ingest.** Fetch each issue to a markdown file and ingest it like a note. Least new code, but every refresh is a Claude pass over every VM, statuses are copied by hand, and each refresh adds a source summary page.
-- **C. Call the shapers Node scripts** (`jira-extract.mjs`, `assemble-vm-import.mjs`, `jira-adf.mjs`). Proven ADF conversion, but brings Node and four `@atlaskit` packages into a Python plugin, and their output has no frontmatter, so the brain-specific half is still ours.
+- **C. Call existing Node scripts** (`jira-extract.mjs`, `assemble-vm-import.mjs`, `jira-adf.mjs`). Proven ADF conversion, but brings Node and four `@atlaskit` packages into a Python plugin, and their output has no frontmatter, so the brain-specific half is still ours.
 
 The user chose A, and asked that a VM can be addressed by an alias instead of its Jira key in update operations.
 
@@ -138,7 +138,7 @@ Milestone:
 
 **Frame exception to the page rules.** Frame sections are always present. A frame section the description does not cover reads exactly `Not defined in the source (as of <YYYY-MM-DD>).` For a tracked initiative, a missing North Star or missing success metrics is itself information. This is the only placeholder text the brain allows, and only in these sections.
 
-Frame content follows the shapers rubric loosely as a reading guide (Problem: the pain; Outcomes: the value; Success Metrics: as stated, ideally "from baseline to target within timeframe"), but is a faithful, cited distillation of the description, never an improvement on it.
+Frame content follows a review rubric loosely as a reading guide (Problem: the pain; Outcomes: the value; Success Metrics: as stated, ideally "from baseline to target within timeframe"), but is a faithful, cited distillation of the description, never an improvement on it.
 
 **Managed blocks** sit between markers, the same pattern `brain.py` uses for the schema block:
 

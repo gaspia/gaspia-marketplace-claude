@@ -203,7 +203,7 @@ def _check_asset(brain: Path, note: Note, data: dict, body: str, report: Report)
     subtype = data.get("subtype")
     if not isinstance(subtype, str) or not subtype.strip():
         report.errors.append(f"{path}: an asset page needs a subtype")
-    elif subtype.strip() == "odc-service" and not _has_heading(body, 2, "Owner"):
+    elif subtype.strip() == "service" and not _has_heading(body, 2, "Owner"):
         report.warnings.append(f"{path}: ## Owner is missing")
     if not is_empty_value(data.get("okf_bundle")):
         snapshot = data.get("bundle_snapshot")

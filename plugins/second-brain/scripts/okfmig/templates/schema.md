@@ -21,7 +21,7 @@ relative links, git. Claude owns the wiki and edits it; the user reads, reviews 
 | `initiative` | `initiatives/` | A Jira initiative the team contributes to. Frame (North Star, Problem, Outcomes, Success Metrics, Context, Use Cases), managed Status, Value milestones and Designs, then Timeline, People, Decisions, Open questions. |
 | `milestone` | `milestones/` | A Jira value milestone. Frame (Problem, Outcomes, Use Cases, Success Metrics), managed Status, Contributions and Design work, then Timeline, People, Decisions, Open questions. |
 | `area` | `areas/` | Ongoing responsibility, no end. Scope, Projects, People, Assets. |
-| `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as an ODC service. Short description, Purpose, How it works, Dependencies, Owner, Projects, People, Decisions, Changes, managed Used by and Bundle. |
+| `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as a microservice. Short description, Purpose, How it works, Dependencies, Owner, Projects, People, Decisions, Changes, managed Used by and Bundle. |
 | `person` | `people/` | Role, Team, Works on, Decisions. Optional `## Personal` and `## Performance` sections. |
 | `design` | `designs/` | An architecture design (AD/HLD) of a tracked milestone or initiative, from a Confluence page or a Jira HLD description. Summary, Changes (newest first), managed Source, Related designs and Extracted, then Decisions, Open questions. |
 | `decision` | `decisions/` | ADR style. Decision, Date, Context, Alternatives considered, Consequences, linked project or area, and its design under `## Design` when extracted from one. Optional `superseded` (date) and `superseded_by` frontmatter for a decision a later design version reversed or dropped. |
@@ -29,7 +29,7 @@ relative links, git. Claude owns the wiki and edits it; the user reads, reviews 
 
 Only `track` creates initiative, milestone and design pages (they need a `jira` key or a design source to refresh); ingest may add to their Timeline, People, Decisions and Open questions (on a design: Decisions and Open questions only), never to a design's Summary or Changes.
 
-Asset pages (`assets/`) carry `subtype` in frontmatter (required; `odc-service` is a microservice with a GitHub repo, a Backstage entry and an owner team) with a matching tag, and optional `repo` and `backstage`, filled only from a source or the user. `## Owner` links one team in `areas/`, never a value stream, and is required for `odc-service`; whoever writes it keeps the owner area's `## Assets` in sync. Ingest may create and edit asset pages, but never `## How it works`, `## Changes` or the managed blocks, which `/second-brain:brain-asset` owns.
+Asset pages (`assets/`) carry `subtype` in frontmatter (required; `service` is a microservice with a GitHub repo, a Backstage entry and an owner team) with a matching tag, and optional `repo` and `backstage`, filled only from a source or the user. `## Owner` links one team in `areas/`, never a value stream, and is required for `service`; whoever writes it keeps the owner area's `## Assets` in sync. Ingest may create and edit asset pages, but never `## How it works`, `## Changes` or the managed blocks, which `/second-brain:brain-asset` owns.
 
 Meetings, 1:1s and training notes are sources, not wiki pages. Their content flows into the pages above.
 

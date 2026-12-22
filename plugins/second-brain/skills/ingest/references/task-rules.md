@@ -60,8 +60,8 @@ Write `.okf-ingest/batches/<batch-id>/tasks.json` before running `done`: a JSON 
   },
   {
     "origin": "main:Work/Meetings/Sync 20261124.md",
-    "text": "Write up the Private Gateway routing decision",
-    "quote": "Sam to write up the Private Gateway routing decision",
+    "text": "Write up the API Gateway routing decision",
+    "quote": "Sam to write up the API Gateway routing decision",
     "owner": "me",
     "due": null,
     "page": "projects/private-gateway.md",

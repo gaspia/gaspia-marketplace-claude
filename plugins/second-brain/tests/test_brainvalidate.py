@@ -697,7 +697,7 @@ _SNAPSHOT = "raw/okf-bundles/example-service/2026-12-15/overview.md"
 
 def _asset(brain: Path, stem: str, **fields: str) -> str:
     _write_root_index(brain)
-    extra = "".join(f"{k}: {v}\n" for k, v in {"subtype": "odc-service", **fields}.items())
+    extra = "".join(f"{k}: {v}\n" for k, v in {"subtype": "service", **fields}.items())
     rel = f"assets/{stem}.md"
     _write(brain, {rel: _ASSET_HEAD.format(extra=extra, title=stem.upper())})
     return rel

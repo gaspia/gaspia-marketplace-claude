@@ -356,7 +356,7 @@ SYNC = "Sync 20261117.md"
 SYNC_RAW = "raw/vault/Sync%2020261117.md"
 SYNC_SUMMARY = "sources/2026-11-17-sync.md"
 FIRST_ACTION = "Sam to write up the routing decision by Friday."
-REWORDED_ACTION = "Sam to write up the Private Gateway routing decision by Friday."
+REWORDED_ACTION = "Sam to write up the API Gateway routing decision by Friday."
 SECOND_ACTION = "Ana to send the deck to Sam."
 
 
@@ -431,17 +431,17 @@ def test_ingest_with_actions_then_corrected(
     _write(vault, {SYNC: _sync_note(REWORDED_ACTION)})
     assert main(["snapshot", str(brain), str(vault), "--today", "2026-11-18"]) == 0
     assert "changed: 1" in capsys.readouterr().out
-    assert main(["task-similar", str(brain), "Write up the Private Gateway routing decision"]) == 0
+    assert main(["task-similar", str(brain), "Write up the API Gateway routing decision"]) == 0
     assert f"  {first.id}  open  me  Write up the routing decision" in capsys.readouterr().out
 
-    _write(brain, {SYNC_SUMMARY: _sync_summary("\n\nThe routing write-up now names the Private Gateway [1].")})
-    reworded = {**first_entry, "text": "Write up the Private Gateway routing decision", "quote": REWORDED_ACTION}
+    _write(brain, {SYNC_SUMMARY: _sync_summary("\n\nThe routing write-up now names the API Gateway [1].")})
+    reworded = {**first_entry, "text": "Write up the API Gateway routing decision", "quote": REWORDED_ACTION}
     _batch_tasks(brain, "b001", [{**reworded, "same_as": first.id}])
     assert main(["done", str(brain), "b001", "--today", "2026-11-18"]) == 0
     assert "- 0 pages updated, 1 action\n" in capsys.readouterr().out
     store = load_store(brain)
     assert len(store.tasks) == 2
-    assert store.tasks[first.id].text == "Write up the Private Gateway routing decision"
+    assert store.tasks[first.id].text == "Write up the API Gateway routing decision"
     assert len(store.tasks[first.id].sources) == 1
     assert store.tasks[first.id].sources[0].quote == REWORDED_ACTION
 
@@ -452,7 +452,7 @@ def test_ingest_with_actions_then_corrected(
     out = capsys.readouterr().out
     assert "Waiting on others (1)" in out
     assert "  -  Ana  Send the deck  (sources/2026-11-17-sync.md)" in out
-    assert "Private Gateway" not in out
+    assert "API Gateway" not in out
 
 
 # -- track / track-framed ------------------------------------------------------

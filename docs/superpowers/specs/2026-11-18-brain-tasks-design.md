@@ -5,7 +5,7 @@ Status: Approved
 
 ## Intent
 
-The `ingest` skill (already merged) distills notes into cited wiki pages. It handles knowledge well and commitments not at all: a meeting note that says "Sam to write up the Private Gateway routing decision by Friday" becomes a line in a source summary and then nothing. Decisions get a page; action items evaporate.
+The `ingest` skill (already merged) distills notes into cited wiki pages. It handles knowledge well and commitments not at all: a meeting note that says "Sam to write up the API Gateway routing decision by Friday" becomes a line in a source summary and then nothing. Decisions get a page; action items evaporate.
 
 This design adds the missing half: action items extracted from the same sources, kept as mutable state beside the wiki, and surfaced daily. The target is a single morning command that answers what is overdue, what is due today, and what the user is waiting on from someone else, with every item traceable to the note that produced it.
 

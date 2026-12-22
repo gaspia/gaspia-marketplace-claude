@@ -14,7 +14,7 @@ from okfmig.assetpage import (
 from okfmig.tracking import TrackError
 
 HAND = (
-    "---\ntype: asset\nsubtype: odc-service\ntitle: Example Service\naliases: [ES]\n"
+    "---\ntype: asset\nsubtype: service\ntitle: Example Service\naliases: [ES]\n"
     "repo: https://github.com/example-org/example-service\n---\n\n"
     "Intro [1].\n\n## Purpose\n\nDoes things [1].\n\n## Owner\n\n- Team X [1].\n\n# Citations\n\n1. [R](../raw/r.md)\n"
 )

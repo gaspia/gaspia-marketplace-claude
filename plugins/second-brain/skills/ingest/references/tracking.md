@@ -73,7 +73,7 @@ The managed blocks between `<!-- okf-track:NAME -->` markers, the frontmatter (t
 
 ## Assets
 
-An `asset` page (`assets/`) describes a long-lived resource such as an ODC service. Its sections, in order: a short description (no heading), `## Purpose`, `## How it works`, `## Dependencies`, `## Owner`, `## Projects`, `## People`, `## Decisions`, `## Changes`, managed `## Used by` and `## Bundle`, then `# Citations`. Omit empty ones. `/second-brain:brain-asset` imports the asset's OKF bundle (generated in okf-bundles from the code) as an immutable snapshot under `raw/okf-bundles/<bundle>/<YYYY-MM-DD>[-N]/`, a full copy whose relative links work; a page it creates also gets the repo's `README.md` and `catalog-info.yaml` copied under `raw/github/<owner>/<repo>/<YYYY-MM-DD>[-N]/`.
+An `asset` page (`assets/`) describes a long-lived resource such as a microservice. Its sections, in order: a short description (no heading), `## Purpose`, `## How it works`, `## Dependencies`, `## Owner`, `## Projects`, `## People`, `## Decisions`, `## Changes`, managed `## Used by` and `## Bundle`, then `# Citations`. Omit empty ones. `/second-brain:brain-asset` imports the asset's OKF bundle (generated in okf-bundles from the code) as an immutable snapshot under `raw/okf-bundles/<bundle>/<YYYY-MM-DD>[-N]/`, a full copy whose relative links work; a page it creates also gets the repo's `README.md` and `catalog-info.yaml` copied under `raw/github/<owner>/<repo>/<YYYY-MM-DD>[-N]/`.
 
 `asset` prints `needs catalog: <path> <readme|none> <catalog|none>` for a page it created, `needs summary: <path>` when the bundle changed since How it works was written, and `needs change entry: <path> <old-dir> <new-dir> <old7> -> <new7>` when it changed since the last change entry. After handling them, `asset-framed <path>` records it. A `failed: <path>: <reason>` line means that page was left unchanged; the other assets' `needs ...` lines are handled all the same.
 
@@ -85,7 +85,7 @@ Only for a page `asset` created, from the two catalog snapshots, every fact cite
 
 - `description` and the short description line: what the asset is, in one sentence.
 - `aliases`: the Backstage name (`metadata.name`) and the repo name.
-- `subtype` and the tag matching it, from the known subtypes (`odc-service`: a microservice with a GitHub repo, a Backstage entry and an owner team). When none fits, ask the user; never invent one.
+- `subtype` and the tag matching it, from the known subtypes (`service`: a microservice with a GitHub repo, a Backstage entry and an owner team). When none fits, ask the user; never invent one.
 - `backstage`: the catalog entry URL, only when the Backstage site is known from the catalog file or an existing asset page. Otherwise leave it out; never guess a URL.
 - `## Purpose`: what the asset does, the APIs it provides and consumes, its data stores, its system and value stream, as the existing asset pages do.
 - `## Owner`: take the catalog's `spec.owner` and run `similar` with it, keeping the hits under `areas/`. One clear hit: link it, and add the asset to that area's `## Assets` (with a link back). Several hits or none: ask the user. An area page is created only with the user's yes, per the page rules. Never link a value stream as the owner.

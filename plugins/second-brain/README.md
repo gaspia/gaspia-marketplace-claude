@@ -161,7 +161,7 @@ A design can be referred to by its title, file name, alias, Confluence page id o
 
 ## Importing assets
 
-An asset page (`assets/`) describes a long-lived resource such as an ODC service: what it is for, who owns it, the projects and people around it. `/second-brain:brain-asset` adds how it works, from an OKF bundle that okf-bundles generates from the service's code.
+An asset page (`assets/`) describes a long-lived resource such as a microservice: what it is for, who owns it, the projects and people around it. `/second-brain:brain-asset` adds how it works, from an OKF bundle that okf-bundles generates from the service's code.
 
 - **What an asset page holds.** A short description, `## Purpose` and `## Owner` (from the repo's README and Backstage `catalog-info.yaml`), a cited `## How it works` (components and data flow, entry points, owned data, external dependencies, architecture rules, and links into the bundle), `## Dependencies` on other assets (mirrored as `## Used by` on theirs), a `## Changes` log (newest first: date, code commits, what changed in the asset), and a `## Bundle` block linking the imported bundle, its code commit and how many gaps and drift points it reports.
 - **Generate the bundle first.** In your local okf-bundles checkout, add the service's repo and run `/okf-operations:bootstrap <repo>`. Then set `assets.okf_bundles` in `.okf/brain.yaml` to the checkout's path. A bundle whose last docs run did not succeed is not imported.

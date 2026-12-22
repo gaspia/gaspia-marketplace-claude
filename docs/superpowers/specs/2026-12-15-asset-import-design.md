@@ -5,7 +5,7 @@ Builds on: `2026-12-09-design-tracking-design.md` (design tracking) and `2026-11
 
 ## Intent
 
-The user wants the brain to hold detailed information about **assets** (long-lived resources such as ODC services) for two readers:
+The user wants the brain to hold detailed information about **assets** (long-lived resources such as microservices) for two readers:
 
 - **People**, to understand how an asset is built, how it works and how it relates to other assets.
 - **AI coding agents**, as context when they implement bug fixes or new features in the asset's code.
@@ -75,13 +75,13 @@ New entry in `WIKI_FOLDERS`, the schema template, `page-types.md` and the defaul
 
 | Type | Folder | Use for |
 | --- | --- | --- |
-| `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as an ODC service. |
+| `asset` | `assets/` | A long-lived resource that typically outlives projects and teams, such as a microservice. |
 
 This codifies the conventions in the user's brain `CLAUDE.md` today:
 
-- Frontmatter adds `subtype` (required; the only value for now is `odc-service`: a microservice with a GitHub repo, a Backstage entry and an owner team), a tag matching the subtype, and optional `repo` (GitHub URL) and `backstage` (catalog entry URL), filled only from a source or the user.
+- Frontmatter adds `subtype` (required; the only value for now is `service`: a microservice with a GitHub repo, a Backstage entry and an owner team), a tag matching the subtype, and optional `repo` (GitHub URL) and `backstage` (catalog entry URL), filled only from a source or the user.
 - Sections, in order: a short description (no heading), `## Purpose`, `## How it works`, `## Dependencies`, `## Owner`, `## Projects`, `## People`, `## Decisions`, `## Changes`, managed `## Used by`, managed `## Bundle`, then `# Citations`. Omit empty ones. `## How it works`, `## Dependencies`, `## Changes`, `## Used by` and `## Bundle` are new.
-- `## Owner` links one owner team in `areas/`, never a value stream; required for `odc-service` (a `validate` warning when missing).
+- `## Owner` links one owner team in `areas/`, never a value stream; required for `service` (a `validate` warning when missing).
 - Ownership is recorded both ways: the owner team's area page lists its assets under `## Assets`. `page-types.md` adds `## Assets` to the `area` sections, with the rule that whoever writes an asset's `## Owner` (ingest or Claude) keeps the area's `## Assets` in sync. It is a page rule, not a script-managed block: there is no machine-readable owner field, and `brain-asset` never touches `## Owner`. (Claude's call, after the builder check.)
 - The user's six existing asset pages already pass these rules (checked 2026-12-15: `type: asset`, `subtype`, every `sources` entry and citation resolves under `raw/`, sections `## Purpose`, `## Owner`, `## Projects`), so no migration step is needed. Their top-level `resource:` key (the repo URL) is kept as written.
 - Ingest may create and edit asset pages as it does other pages, except the sections `brain-asset` owns: `## How it works` and `## Changes` (Claude, from the bundle) and the managed blocks.
@@ -179,7 +179,7 @@ Script (`okf_brain.py`):
 
 ### Validation
 
-`validate` adds, for `asset` pages: `subtype` present; `## Owner` missing on an `odc-service` is a warning; `bundle_snapshot` resolves under `raw/`; every `depends_on` entry resolves to an asset page; one bundle linked from two asset pages is an error; managed markers are paired.
+`validate` adds, for `asset` pages: `subtype` present; `## Owner` missing on an `service` is a warning; `bundle_snapshot` resolves under `raw/`; every `depends_on` entry resolves to an asset page; one bundle linked from two asset pages is an error; managed markers are paired.
 
 ### Settings
 
